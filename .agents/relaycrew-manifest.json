@@ -1,0 +1,528 @@
+{
+  "files": {
+    ".agents/agents/architect.md": {
+      "owner": "antigravity",
+      "hash": "8f6d6d9f38cd2e5e6ec98990a291d79cd4810180668c2ad647fe96022e4914d0"
+    },
+    ".agents/agents/debugger.md": {
+      "owner": "antigravity",
+      "hash": "c328e94b2c688a6f4dfbf0378f421f134fe0058a991292bad742b10b5fdcb29d"
+    },
+    ".agents/agents/implementer.md": {
+      "owner": "antigravity",
+      "hash": "da16899beac49e9dadd31c9d4c1ae7fd33375c97a2e99ed39a75a87d9bbaa5f1"
+    },
+    ".agents/agents/reviewer.md": {
+      "owner": "antigravity",
+      "hash": "a3b15c1fa37d6cb3738ae813e3fda5f239894821d0b73f9a7d74290706d9dcb5"
+    },
+    ".agents/agents/security-auditor.md": {
+      "owner": "antigravity",
+      "hash": "481b16628d74a3cc29cf8f1dace632c0d2931fd8364032df682e825728da7b75"
+    },
+    ".agents/agents/tester.md": {
+      "owner": "antigravity",
+      "hash": "93c6cf00449b80fb3394a0e5c8f569b3d8fde3a82e13059c59b2deb5f80974d2"
+    },
+    ".agents/skills/api-engineering/SKILL.md": {
+      "owner": "shared",
+      "hash": "f6cc25499e57a95942343b5800669b6f59b94fc03a52164c281e8b80b81e897b"
+    },
+    ".agents/skills/api-engineering/references/graphql.md": {
+      "owner": "shared",
+      "hash": "7fd71d5a8129e9059dc5a269286a5f76a0e7cc1bfd23ed820b01b0f5a790c44e"
+    },
+    ".agents/skills/api-engineering/references/openapi-and-versioning.md": {
+      "owner": "shared",
+      "hash": "79d0edfcd718314618ce596384e264ae5132b8479a7b4b98ac40c5a35f7c04c1"
+    },
+    ".agents/skills/api-engineering/references/rate-limiting.md": {
+      "owner": "shared",
+      "hash": "10a048d5a6d7fdfe0ad60386297541660528217741248ca6b8290e79073e0de3"
+    },
+    ".agents/skills/api-engineering/references/rest-and-contracts.md": {
+      "owner": "shared",
+      "hash": "2286848ff87f9f9f2d9c8ec8945058b973dbe49f1448c7d0b94b12c1f511b7cf"
+    },
+    ".agents/skills/architecture-planning/SKILL.md": {
+      "owner": "shared",
+      "hash": "9a2ad1d9ca83ac16cf0a0a6be424817730b3cc14af8508962a4f00e0c00de488"
+    },
+    ".agents/skills/architecture-planning/references/requirements-and-acceptance.md": {
+      "owner": "shared",
+      "hash": "4488b05f835b3e58b3bd4c5deeea8d609f8500473545a59ec8a835baa6ecdb8e"
+    },
+    ".agents/skills/architecture-planning/references/system-design-and-adrs.md": {
+      "owner": "shared",
+      "hash": "f77f6898162d15fa65e503b25e657eb489928671ac54c572c9d1876e72e1ae9b"
+    },
+    ".agents/skills/architecture-planning/references/task-breakdown-and-estimation.md": {
+      "owner": "shared",
+      "hash": "3192c82a233618be74305e651f6f51938faedaf72263fe0cc5262f69e7771d54"
+    },
+    ".agents/skills/architecture-planning/references/tech-evaluation-and-spikes.md": {
+      "owner": "shared",
+      "hash": "279660f23fbfea3072c3505a0cb9c7c5aa5239d48894dca7179e5df99f7b699f"
+    },
+    ".agents/skills/backend-engineering/SKILL.md": {
+      "owner": "shared",
+      "hash": "ed7c11ddfaf69d1611e4d4e6181bedd6866ba38e67c7ddf0f7e9574515933fe2"
+    },
+    ".agents/skills/backend-engineering/references/auth-and-authorization.md": {
+      "owner": "shared",
+      "hash": "12b3c2347b36f558687d6a32a572efc5c6bcdbcf66ab32a507631513ef96c767"
+    },
+    ".agents/skills/backend-engineering/references/caching-and-performance.md": {
+      "owner": "shared",
+      "hash": "6b3d13947270bee6081a75f59e16ac58df0ca0f8c10f9172b124e261c03d80f2"
+    },
+    ".agents/skills/backend-engineering/references/error-handling-and-resilience.md": {
+      "owner": "shared",
+      "hash": "7438468cd52e9cabda171fd680f6b2c5b519855a49aad2012d846b94fb9abb11"
+    },
+    ".agents/skills/backend-engineering/references/stack-cpp.md": {
+      "owner": "shared",
+      "hash": "ed3b91a2f1b2a6d40f7cde02144fabd72f40ed0371bf4c891aee1c58e1bb7dd9"
+    },
+    ".agents/skills/backend-engineering/references/stack-java.md": {
+      "owner": "shared",
+      "hash": "8dc0179dacc07f854d92dc8f0b4bd0f357307d0ec2b449865356e8d3aa20d76d"
+    },
+    ".agents/skills/backend-engineering/references/stack-nextjs-backend.md": {
+      "owner": "shared",
+      "hash": "9bfeb695200658a4fed89018524ba30b5d59a74d18b4c6953b975c3149c7e1ef"
+    },
+    ".agents/skills/backend-engineering/references/stack-node-express.md": {
+      "owner": "shared",
+      "hash": "829348b822d56638d140de68d67fe03018a9e97ee6347d30fa10dd72af93413f"
+    },
+    ".agents/skills/backend-engineering/references/stack-python-backend.md": {
+      "owner": "shared",
+      "hash": "95d23087a03c2beff72145cca78547e8efd320abf4029a52ee6da6808a8e6c17"
+    },
+    ".agents/skills/code-review/SKILL.md": {
+      "owner": "shared",
+      "hash": "01b228ca8ca63ab4b2426ef9527d647bb9776ed5cbb19d96f12da9bfc2046f09"
+    },
+    ".agents/skills/code-review/references/review-guide.md": {
+      "owner": "shared",
+      "hash": "1daf254824b39d32298207bd4362291e253cae04603898c9979e640fadb9e502"
+    },
+    ".agents/skills/database-engineering/SKILL.md": {
+      "owner": "shared",
+      "hash": "cae1624c02ff884436aa07f6c0df1fa69c2756dcc9997824f74e7ac5ac2c229c"
+    },
+    ".agents/skills/database-engineering/references/queries-indexing-perf.md": {
+      "owner": "shared",
+      "hash": "b64e9270db8c8a87fbbe6668a0592ba8a27f7c33bb85ea7b778bb59db0148569"
+    },
+    ".agents/skills/database-engineering/references/schema-and-migrations.md": {
+      "owner": "shared",
+      "hash": "c57a66c555bf8b0cd83467d092fafe475a469295673a36574590680399e5e77f"
+    },
+    ".agents/skills/database-engineering/references/stack-mongodb.md": {
+      "owner": "shared",
+      "hash": "2a94dfeb1ff6cd02d5dfcf206a5b7918758d38ca5a4c07a20178f9d016a93631"
+    },
+    ".agents/skills/database-engineering/references/stack-postgres.md": {
+      "owner": "shared",
+      "hash": "8946d5e6f828902a606f2b61195c2cd6f3802b0cfb483030964a30bf3914b08c"
+    },
+    ".agents/skills/debugging/SKILL.md": {
+      "owner": "shared",
+      "hash": "06506c0ce15f2fb3fe6f3499e4db186783845b5487ee6c8ce82306ae7c65b7db"
+    },
+    ".agents/skills/debugging/references/debugging-playbook.md": {
+      "owner": "shared",
+      "hash": "f5d4bf4eaec01ab8176003ec762ec8c45c8dcc478079df6a37b412d2798ce82f"
+    },
+    ".agents/skills/devops-deployment/SKILL.md": {
+      "owner": "shared",
+      "hash": "92b7059fc0058631ec01ce45cb26328739897aa24fc0a4ac77076e79a5d543e6"
+    },
+    ".agents/skills/devops-deployment/references/cicd-pipelines.md": {
+      "owner": "shared",
+      "hash": "0806ca16d6894efe617c32f730eeaefa207de59671fead35b0c28b7380cef137"
+    },
+    ".agents/skills/devops-deployment/references/containers-and-envs.md": {
+      "owner": "shared",
+      "hash": "a45c784de063798a5aa262847cd1b3a6e01e5158db742a68816d5e28007771e4"
+    },
+    ".agents/skills/devops-deployment/references/release-rollback-monitoring.md": {
+      "owner": "shared",
+      "hash": "c62a6fbe6529f0db0ee542aa1e0cc7d41fdce531225be93540ffe2d4fc4e9a43"
+    },
+    ".agents/skills/frontend-engineering/SKILL.md": {
+      "owner": "shared",
+      "hash": "0956a3e3f84daba4d448df72b8e25b0084a66cf99a75978168a7f73e88342f7b"
+    },
+    ".agents/skills/frontend-engineering/references/accessibility-and-perf.md": {
+      "owner": "shared",
+      "hash": "2965368bfe7cfe987698f62ca7f6169c4554089845335913f193a45ea18ffc7c"
+    },
+    ".agents/skills/frontend-engineering/references/stack-jinja-html.md": {
+      "owner": "shared",
+      "hash": "9e8212915fabfff6532cb864c84089f76d72efe972b07eafc3f3d85499027965"
+    },
+    ".agents/skills/frontend-engineering/references/stack-react-nextjs.md": {
+      "owner": "shared",
+      "hash": "e2c86036a3c1f12ea797abeec5d9c03de037815ba804a86a8ae4695b12f72685"
+    },
+    ".agents/skills/frontend-engineering/references/state-and-ui-ux.md": {
+      "owner": "shared",
+      "hash": "28d667fd1749716d0af7ad5ca2d00ec33164b581dbfa44e1d2916f8f4c239685"
+    },
+    ".agents/skills/git-version-control/SKILL.md": {
+      "owner": "shared",
+      "hash": "7093911479954b62065963542699465b64b8d9e3dd54bdeafa8c747fe637edaf"
+    },
+    ".agents/skills/git-version-control/references/git-and-gh-workflow.md": {
+      "owner": "shared",
+      "hash": "96558b20559c7b82228a705104fd65ab2052d59525635019356841195fbeaa7a"
+    },
+    ".agents/skills/project-ops/SKILL.md": {
+      "owner": "shared",
+      "hash": "e2b16b4a994a78e19b9c916b2ff667a8150f4e4d31701584563db207f8d2b713"
+    },
+    ".agents/skills/project-ops/references/onboarding-and-playbooks.md": {
+      "owner": "shared",
+      "hash": "89b6cc9a43c9b02712bd6a8043b94f086914625660fb2900cd33fd47c0b212dd"
+    },
+    ".agents/skills/project-ops/references/tasks-and-memory.md": {
+      "owner": "shared",
+      "hash": "e6bceeb4b6c6f5d462831e6fcd6d5c7b73aee35d3370c24b42d818d2fec70a26"
+    },
+    ".agents/skills/security-engineering/SKILL.md": {
+      "owner": "shared",
+      "hash": "a36faf787871d799eea2241ec92b6ec34b3fcff32bfe3823cb16627aab6fe95a"
+    },
+    ".agents/skills/security-engineering/references/audit-reporting.md": {
+      "owner": "shared",
+      "hash": "509539d5937e9d02701d73e7f7cb01f17637de4ed867be7fd54d2464b490a2a4"
+    },
+    ".agents/skills/security-engineering/references/auth-api-data-security.md": {
+      "owner": "shared",
+      "hash": "859033db040657e57cc6bb8364834e2ba160da3c9b8d3ffdf1b169d6c81829c5"
+    },
+    ".agents/skills/security-engineering/references/infra-and-cicd-security.md": {
+      "owner": "shared",
+      "hash": "30bc3c2f71fbc1ad5a95079f45c03a44dafef4303242345c428ab306da15048b"
+    },
+    ".agents/skills/security-engineering/references/secrets-and-deps.md": {
+      "owner": "shared",
+      "hash": "157b26928e4429cfdc2da43d106a9fa20f168062a6ad1fb66504432e4eda7545"
+    },
+    ".agents/skills/security-engineering/references/threat-model-and-owasp.md": {
+      "owner": "shared",
+      "hash": "17fcef1bfde712e4c2a4ab5058b0cf9ea6489d7041fa9d12ecb18c2dfc852ccc"
+    },
+    ".agents/skills/technical-documentation/SKILL.md": {
+      "owner": "shared",
+      "hash": "50bb2a925653bb66d1fc533c07c183d3907956ecbc203433d1cc1f7bf7bf22a3"
+    },
+    ".agents/skills/technical-documentation/references/readme-changelog-sync.md": {
+      "owner": "shared",
+      "hash": "0b0dc150f4a737bdfe1469efcc6538c3a9b242bfb120d786bf48bfc185fa23c8"
+    },
+    ".agents/skills/technical-documentation/references/specs-and-api-docs.md": {
+      "owner": "shared",
+      "hash": "77c0c64fbefb55f9bc3d1f3a7166f2cd38797ffb980cc18b4968e3d603a82e25"
+    },
+    ".agents/skills/testing-engineering/SKILL.md": {
+      "owner": "shared",
+      "hash": "88f71a6940395e7db5a0af6b83e85d642a34a933a1f95a9ba1fd3858e1d753ba"
+    },
+    ".agents/skills/testing-engineering/references/e2e-and-playwright.md": {
+      "owner": "shared",
+      "hash": "4c84629ba212990d07626e04126decd8dbecadea5009b0eb92967772ba13cd57"
+    },
+    ".agents/skills/testing-engineering/references/strategy-and-tdd.md": {
+      "owner": "shared",
+      "hash": "b824b99a964d66886db52aefa564e8b8a56ec9c8f3a0d9c46ff9cbb458825fba"
+    },
+    ".agents/skills/testing-engineering/references/test-design-and-doubles.md": {
+      "owner": "shared",
+      "hash": "2ff36903c9b9810d701e52167726ab3f3ccc6b1a131576ba7e42084b84fd23bb"
+    },
+    ".agents/skills/testing-engineering/references/unit-and-integration.md": {
+      "owner": "shared",
+      "hash": "f3445b3d4e733ec22a9cee5d72f44fa722bebf125dbbb200da140e5e39317de2"
+    },
+    ".claude/agents/architect.md": {
+      "owner": "claude",
+      "hash": "accfc00c83b8a4c99bb266d5d2b68819720d5b15b8adaa23c1263dbff3a12315"
+    },
+    ".claude/agents/debugger.md": {
+      "owner": "claude",
+      "hash": "4105596b43329ad969d618d31f6917ea22203a0441f437d29bdc2fa24f42a0b7"
+    },
+    ".claude/agents/implementer.md": {
+      "owner": "claude",
+      "hash": "bf397694a8fe7a82faab1615030a46b86cb41246966ad9628d0bf4141f4477ce"
+    },
+    ".claude/agents/reviewer.md": {
+      "owner": "claude",
+      "hash": "e3c390b9e915bf6c9bf3a6089e0e923e01c333407f1b221dd5f0e1dc71fa50ab"
+    },
+    ".claude/agents/security-auditor.md": {
+      "owner": "claude",
+      "hash": "95d1ea06d7b6c112ff914c5fd51b4afaae1e5f15917760c9517641d96df220fe"
+    },
+    ".claude/agents/tester.md": {
+      "owner": "claude",
+      "hash": "71cea544bb641b59bf3853244780bba7e4933149ab05b83f288e340f8510368c"
+    },
+    ".claude/skills/api-engineering/SKILL.md": {
+      "owner": "claude",
+      "hash": "f6cc25499e57a95942343b5800669b6f59b94fc03a52164c281e8b80b81e897b"
+    },
+    ".claude/skills/api-engineering/references/graphql.md": {
+      "owner": "claude",
+      "hash": "7fd71d5a8129e9059dc5a269286a5f76a0e7cc1bfd23ed820b01b0f5a790c44e"
+    },
+    ".claude/skills/api-engineering/references/openapi-and-versioning.md": {
+      "owner": "claude",
+      "hash": "79d0edfcd718314618ce596384e264ae5132b8479a7b4b98ac40c5a35f7c04c1"
+    },
+    ".claude/skills/api-engineering/references/rate-limiting.md": {
+      "owner": "claude",
+      "hash": "10a048d5a6d7fdfe0ad60386297541660528217741248ca6b8290e79073e0de3"
+    },
+    ".claude/skills/api-engineering/references/rest-and-contracts.md": {
+      "owner": "claude",
+      "hash": "2286848ff87f9f9f2d9c8ec8945058b973dbe49f1448c7d0b94b12c1f511b7cf"
+    },
+    ".claude/skills/architecture-planning/SKILL.md": {
+      "owner": "claude",
+      "hash": "9a2ad1d9ca83ac16cf0a0a6be424817730b3cc14af8508962a4f00e0c00de488"
+    },
+    ".claude/skills/architecture-planning/references/requirements-and-acceptance.md": {
+      "owner": "claude",
+      "hash": "4488b05f835b3e58b3bd4c5deeea8d609f8500473545a59ec8a835baa6ecdb8e"
+    },
+    ".claude/skills/architecture-planning/references/system-design-and-adrs.md": {
+      "owner": "claude",
+      "hash": "f77f6898162d15fa65e503b25e657eb489928671ac54c572c9d1876e72e1ae9b"
+    },
+    ".claude/skills/architecture-planning/references/task-breakdown-and-estimation.md": {
+      "owner": "claude",
+      "hash": "3192c82a233618be74305e651f6f51938faedaf72263fe0cc5262f69e7771d54"
+    },
+    ".claude/skills/architecture-planning/references/tech-evaluation-and-spikes.md": {
+      "owner": "claude",
+      "hash": "279660f23fbfea3072c3505a0cb9c7c5aa5239d48894dca7179e5df99f7b699f"
+    },
+    ".claude/skills/backend-engineering/SKILL.md": {
+      "owner": "claude",
+      "hash": "ed7c11ddfaf69d1611e4d4e6181bedd6866ba38e67c7ddf0f7e9574515933fe2"
+    },
+    ".claude/skills/backend-engineering/references/auth-and-authorization.md": {
+      "owner": "claude",
+      "hash": "12b3c2347b36f558687d6a32a572efc5c6bcdbcf66ab32a507631513ef96c767"
+    },
+    ".claude/skills/backend-engineering/references/caching-and-performance.md": {
+      "owner": "claude",
+      "hash": "6b3d13947270bee6081a75f59e16ac58df0ca0f8c10f9172b124e261c03d80f2"
+    },
+    ".claude/skills/backend-engineering/references/error-handling-and-resilience.md": {
+      "owner": "claude",
+      "hash": "7438468cd52e9cabda171fd680f6b2c5b519855a49aad2012d846b94fb9abb11"
+    },
+    ".claude/skills/backend-engineering/references/stack-cpp.md": {
+      "owner": "claude",
+      "hash": "ed3b91a2f1b2a6d40f7cde02144fabd72f40ed0371bf4c891aee1c58e1bb7dd9"
+    },
+    ".claude/skills/backend-engineering/references/stack-java.md": {
+      "owner": "claude",
+      "hash": "8dc0179dacc07f854d92dc8f0b4bd0f357307d0ec2b449865356e8d3aa20d76d"
+    },
+    ".claude/skills/backend-engineering/references/stack-nextjs-backend.md": {
+      "owner": "claude",
+      "hash": "9bfeb695200658a4fed89018524ba30b5d59a74d18b4c6953b975c3149c7e1ef"
+    },
+    ".claude/skills/backend-engineering/references/stack-node-express.md": {
+      "owner": "claude",
+      "hash": "829348b822d56638d140de68d67fe03018a9e97ee6347d30fa10dd72af93413f"
+    },
+    ".claude/skills/backend-engineering/references/stack-python-backend.md": {
+      "owner": "claude",
+      "hash": "95d23087a03c2beff72145cca78547e8efd320abf4029a52ee6da6808a8e6c17"
+    },
+    ".claude/skills/code-review/SKILL.md": {
+      "owner": "claude",
+      "hash": "01b228ca8ca63ab4b2426ef9527d647bb9776ed5cbb19d96f12da9bfc2046f09"
+    },
+    ".claude/skills/code-review/references/review-guide.md": {
+      "owner": "claude",
+      "hash": "1daf254824b39d32298207bd4362291e253cae04603898c9979e640fadb9e502"
+    },
+    ".claude/skills/database-engineering/SKILL.md": {
+      "owner": "claude",
+      "hash": "cae1624c02ff884436aa07f6c0df1fa69c2756dcc9997824f74e7ac5ac2c229c"
+    },
+    ".claude/skills/database-engineering/references/queries-indexing-perf.md": {
+      "owner": "claude",
+      "hash": "b64e9270db8c8a87fbbe6668a0592ba8a27f7c33bb85ea7b778bb59db0148569"
+    },
+    ".claude/skills/database-engineering/references/schema-and-migrations.md": {
+      "owner": "claude",
+      "hash": "c57a66c555bf8b0cd83467d092fafe475a469295673a36574590680399e5e77f"
+    },
+    ".claude/skills/database-engineering/references/stack-mongodb.md": {
+      "owner": "claude",
+      "hash": "2a94dfeb1ff6cd02d5dfcf206a5b7918758d38ca5a4c07a20178f9d016a93631"
+    },
+    ".claude/skills/database-engineering/references/stack-postgres.md": {
+      "owner": "claude",
+      "hash": "8946d5e6f828902a606f2b61195c2cd6f3802b0cfb483030964a30bf3914b08c"
+    },
+    ".claude/skills/debugging/SKILL.md": {
+      "owner": "claude",
+      "hash": "06506c0ce15f2fb3fe6f3499e4db186783845b5487ee6c8ce82306ae7c65b7db"
+    },
+    ".claude/skills/debugging/references/debugging-playbook.md": {
+      "owner": "claude",
+      "hash": "f5d4bf4eaec01ab8176003ec762ec8c45c8dcc478079df6a37b412d2798ce82f"
+    },
+    ".claude/skills/devops-deployment/SKILL.md": {
+      "owner": "claude",
+      "hash": "92b7059fc0058631ec01ce45cb26328739897aa24fc0a4ac77076e79a5d543e6"
+    },
+    ".claude/skills/devops-deployment/references/cicd-pipelines.md": {
+      "owner": "claude",
+      "hash": "0806ca16d6894efe617c32f730eeaefa207de59671fead35b0c28b7380cef137"
+    },
+    ".claude/skills/devops-deployment/references/containers-and-envs.md": {
+      "owner": "claude",
+      "hash": "a45c784de063798a5aa262847cd1b3a6e01e5158db742a68816d5e28007771e4"
+    },
+    ".claude/skills/devops-deployment/references/release-rollback-monitoring.md": {
+      "owner": "claude",
+      "hash": "c62a6fbe6529f0db0ee542aa1e0cc7d41fdce531225be93540ffe2d4fc4e9a43"
+    },
+    ".claude/skills/frontend-engineering/SKILL.md": {
+      "owner": "claude",
+      "hash": "0956a3e3f84daba4d448df72b8e25b0084a66cf99a75978168a7f73e88342f7b"
+    },
+    ".claude/skills/frontend-engineering/references/accessibility-and-perf.md": {
+      "owner": "claude",
+      "hash": "2965368bfe7cfe987698f62ca7f6169c4554089845335913f193a45ea18ffc7c"
+    },
+    ".claude/skills/frontend-engineering/references/stack-jinja-html.md": {
+      "owner": "claude",
+      "hash": "9e8212915fabfff6532cb864c84089f76d72efe972b07eafc3f3d85499027965"
+    },
+    ".claude/skills/frontend-engineering/references/stack-react-nextjs.md": {
+      "owner": "claude",
+      "hash": "e2c86036a3c1f12ea797abeec5d9c03de037815ba804a86a8ae4695b12f72685"
+    },
+    ".claude/skills/frontend-engineering/references/state-and-ui-ux.md": {
+      "owner": "claude",
+      "hash": "28d667fd1749716d0af7ad5ca2d00ec33164b581dbfa44e1d2916f8f4c239685"
+    },
+    ".claude/skills/git-version-control/SKILL.md": {
+      "owner": "claude",
+      "hash": "7093911479954b62065963542699465b64b8d9e3dd54bdeafa8c747fe637edaf"
+    },
+    ".claude/skills/git-version-control/references/git-and-gh-workflow.md": {
+      "owner": "claude",
+      "hash": "96558b20559c7b82228a705104fd65ab2052d59525635019356841195fbeaa7a"
+    },
+    ".claude/skills/project-ops/SKILL.md": {
+      "owner": "claude",
+      "hash": "e2b16b4a994a78e19b9c916b2ff667a8150f4e4d31701584563db207f8d2b713"
+    },
+    ".claude/skills/project-ops/references/onboarding-and-playbooks.md": {
+      "owner": "claude",
+      "hash": "89b6cc9a43c9b02712bd6a8043b94f086914625660fb2900cd33fd47c0b212dd"
+    },
+    ".claude/skills/project-ops/references/tasks-and-memory.md": {
+      "owner": "claude",
+      "hash": "e6bceeb4b6c6f5d462831e6fcd6d5c7b73aee35d3370c24b42d818d2fec70a26"
+    },
+    ".claude/skills/security-engineering/SKILL.md": {
+      "owner": "claude",
+      "hash": "a36faf787871d799eea2241ec92b6ec34b3fcff32bfe3823cb16627aab6fe95a"
+    },
+    ".claude/skills/security-engineering/references/audit-reporting.md": {
+      "owner": "claude",
+      "hash": "509539d5937e9d02701d73e7f7cb01f17637de4ed867be7fd54d2464b490a2a4"
+    },
+    ".claude/skills/security-engineering/references/auth-api-data-security.md": {
+      "owner": "claude",
+      "hash": "859033db040657e57cc6bb8364834e2ba160da3c9b8d3ffdf1b169d6c81829c5"
+    },
+    ".claude/skills/security-engineering/references/infra-and-cicd-security.md": {
+      "owner": "claude",
+      "hash": "30bc3c2f71fbc1ad5a95079f45c03a44dafef4303242345c428ab306da15048b"
+    },
+    ".claude/skills/security-engineering/references/secrets-and-deps.md": {
+      "owner": "claude",
+      "hash": "157b26928e4429cfdc2da43d106a9fa20f168062a6ad1fb66504432e4eda7545"
+    },
+    ".claude/skills/security-engineering/references/threat-model-and-owasp.md": {
+      "owner": "claude",
+      "hash": "17fcef1bfde712e4c2a4ab5058b0cf9ea6489d7041fa9d12ecb18c2dfc852ccc"
+    },
+    ".claude/skills/technical-documentation/SKILL.md": {
+      "owner": "claude",
+      "hash": "50bb2a925653bb66d1fc533c07c183d3907956ecbc203433d1cc1f7bf7bf22a3"
+    },
+    ".claude/skills/technical-documentation/references/readme-changelog-sync.md": {
+      "owner": "claude",
+      "hash": "0b0dc150f4a737bdfe1469efcc6538c3a9b242bfb120d786bf48bfc185fa23c8"
+    },
+    ".claude/skills/technical-documentation/references/specs-and-api-docs.md": {
+      "owner": "claude",
+      "hash": "77c0c64fbefb55f9bc3d1f3a7166f2cd38797ffb980cc18b4968e3d603a82e25"
+    },
+    ".claude/skills/testing-engineering/SKILL.md": {
+      "owner": "claude",
+      "hash": "88f71a6940395e7db5a0af6b83e85d642a34a933a1f95a9ba1fd3858e1d753ba"
+    },
+    ".claude/skills/testing-engineering/references/e2e-and-playwright.md": {
+      "owner": "claude",
+      "hash": "4c84629ba212990d07626e04126decd8dbecadea5009b0eb92967772ba13cd57"
+    },
+    ".claude/skills/testing-engineering/references/strategy-and-tdd.md": {
+      "owner": "claude",
+      "hash": "b824b99a964d66886db52aefa564e8b8a56ec9c8f3a0d9c46ff9cbb458825fba"
+    },
+    ".claude/skills/testing-engineering/references/test-design-and-doubles.md": {
+      "owner": "claude",
+      "hash": "2ff36903c9b9810d701e52167726ab3f3ccc6b1a131576ba7e42084b84fd23bb"
+    },
+    ".claude/skills/testing-engineering/references/unit-and-integration.md": {
+      "owner": "claude",
+      "hash": "f3445b3d4e733ec22a9cee5d72f44fa722bebf125dbbb200da140e5e39317de2"
+    },
+    ".opencode/agents/architect.md": {
+      "owner": "opencode",
+      "hash": "646d63a4a2e89445eaad4f3c2e5af8e078a677cac99961cc83c0d79cbbd129b5"
+    },
+    ".opencode/agents/debugger.md": {
+      "owner": "opencode",
+      "hash": "4b9cd9745e29ece9abcb74cdcc058145e6952a0e0bda702855b47b1ebf20f0a6"
+    },
+    ".opencode/agents/implementer.md": {
+      "owner": "opencode",
+      "hash": "24fe1d035b4cdc35c78cc40deb8a054b7d429af03140d496c47765a950eb8e2a"
+    },
+    ".opencode/agents/orchestrator.md": {
+      "owner": "opencode",
+      "hash": "0511b946168a7d38fd6bcebbcc8b6bbca9ed0343f048c5695586d9457b273ca9"
+    },
+    ".opencode/agents/reviewer.md": {
+      "owner": "opencode",
+      "hash": "048491d2aa28859d28c18e2e7706026d2b26a5b3f2dba912067c3d4822d3d54d"
+    },
+    ".opencode/agents/security-auditor.md": {
+      "owner": "opencode",
+      "hash": "735b1a0af66da7f3be65ff102a72b823979bb4577c445ec12d43f9055a7cf08f"
+    },
+    ".opencode/agents/tester.md": {
+      "owner": "opencode",
+      "hash": "a56738f21ee6b70fcc71048596107cc6aeb3dcfee30c90e9190c2cd6ce832fe4"
+    }
+  }
+}
