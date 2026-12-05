@@ -7,7 +7,7 @@ Owner: coordinator. Keep entries to **1–2 concise lines** with date and pointe
 
 ## Constraints
 - 2026-12-04: Only Razorpay, email-API and SMTP keys may be copied from legacy `.env`; all other secrets need fresh user permission.
-- 2026-12-04: Emailer chosen by env var — SMTP locally, cloud uses legacy provider (SendGrid, to confirm).
+- 2026-12-04: Emailer chosen by env var (`MAILER_PROVIDER`) — SMTP locally, cloud = Resend (SendGrid dropped, D1 approved 2026-12-05).
 
 ## Conventions
 - 2026-12-04: Exact UI/copy/flow replica of legacy app required; server decides prices, totals, stock.
@@ -17,3 +17,6 @@ Owner: coordinator. Keep entries to **1–2 concise lines** with date and pointe
 ## User preferences
 - 2026-12-04: Work in small logical steps — one small task per subagent delegation, verify between steps, feature by feature; no large all-at-once handoffs.
 - 2026-12-04: Commit in small logical units — each onboarding doc (and each small work unit) gets its own commit as it completes; push/merge only with explicit user approval.
+- 2026-12-04: Architecture baseline (proposed ADRs 0001–0005, accepted only at plan gate): Drizzle ORM, pdfkit receipts, Redis pub/sub admin SSE, signed stateless-cookie session + session_version, env-selected mailer abstraction → `docs/ARCHITECTURE.md`.
+- 2026-12-05: User decisions locked (PRD gate): D1–D4 approved (D2 amended — freebie threshold configurable, default ₹500); OQ-1 cancel on payment.failed but cart persists; OQ-2/3 rate limits + p95 targets per proposal; OQ-4 order deletion = soft delete (deviation); OQ-5 no key rotation; OQ-6 → Node 24 LTS + TS 6.x (Docker host-agnostic) → `docs/PRD.md`, `docs/TECH-STACK.md`.
+- 2026-12-05: Runtime pins moved to Node 24.23.0 + TS 6.0.3 (registry-verified; TS 7.x out of scope for the locked ecosystem); @types/node follows the runtime major (→24.x); freebie threshold = env var `FREEBIE_TRIGGER_AMOUNT` (default ₹500).

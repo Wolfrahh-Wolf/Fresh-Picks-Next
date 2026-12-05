@@ -6,14 +6,15 @@ Owner: coordinator. Module-wise index of work; details live in linked task files
 
 | ID | Task | Class | Status | Task file | Updated |
 |---|---|---|---|---|---|
-| M1 | Legacy inventory (routes, models, flows, integrations, defects) | complex | in-progress | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-04 |
-| M2 | Onboarding docs (TECH-STACK → DEPLOYMENT, serial) | complex | planned | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-04 |
-| M3 | Migration plan: modules → submodules → tasks w/ acceptance criteria | complex | planned | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-04 |
-| M4 | User plan approval + legacy-drop decisions | complex | planned | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-04 |
+| M1 | Legacy inventory (routes, models, flows, integrations, defects) | complex | done | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-04 |
+| M2 | Onboarding docs (TECH-STACK → DEPLOYMENT, serial) | complex | in-progress | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-05 |
+| M3 | Migration plan: modules → submodules → tasks w/ acceptance criteria | complex | planned | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-05 |
+| M4 | User plan approval + legacy-drop decisions | complex | in-progress | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-05 |
 
 ## Backlog
 - Migration implementation modules: TBD after M3 plan is approved (expected: foundation, DB/migrations, auth, catalog, cart, checkout+payments, orders/receipts, admin, realtime SSE, email, Docker/delivery, E2E, parity).
 
 ## Follow-ups
-- git init + remote (https://github.com/Wolfrahh-Wolf/Fresh-Picks-Next.git) pending user approval.
-- Decide whether `legacy-fresh-picks/` is committed as regular files or kept untracked.
+- Push to https://github.com/Wolfrahh-Wolf/Fresh-Picks-Next.git needs explicit user approval (no pushes so far).
+- Missing stack-* skill refs: stack-redis, stack-razorpay, stack-resend, stack-drizzle (user notified; proceed with official docs).
+- M4: drops + open questions answered by user 2026-12-05; ADRs 0001–0005 flip to `accepted` only at the M3 plan gate.
