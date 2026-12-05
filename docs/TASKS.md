@@ -19,3 +19,5 @@ Owner: coordinator. Module-wise index of work; details live in linked task files
 - Missing stack-* skill refs: stack-redis, stack-razorpay, stack-resend, stack-drizzle (user notified; proceed with official docs).
 - M4: drops + open questions answered by user 2026-12-05; ADRs 0001–0005 flip to `accepted` only at the M3 plan gate.
 - Wording sync (next TECH-STACK/PRD touch): "maps 1:1 off the legacy Alembic history" now means table-level re-expression, not revision replay (DB.md decision: single fresh baseline migration).
+- PRD wording fix (after user hold lifts, next PRD touch): OQ-4 "deviation from legacy hard-delete" framing is inaccurate — legacy never hard-deletes (API-CONTRACTS architect verified against code); correct the description, soft-delete decision unchanged.
+- Doc cycle paused after API-CONTRACTS.md commit (user hold 2026-12-05): DESIGN.md, SECURITY.md, DEPLOYMENT.md pending user go-ahead.
