@@ -18,3 +18,4 @@ Owner: coordinator. Module-wise index of work; details live in linked task files
 - Push to https://github.com/Wolfrahh-Wolf/Fresh-Picks-Next.git needs explicit user approval (no pushes so far).
 - Missing stack-* skill refs: stack-redis, stack-razorpay, stack-resend, stack-drizzle (user notified; proceed with official docs).
 - M4: drops + open questions answered by user 2026-12-05; ADRs 0001–0005 flip to `accepted` only at the M3 plan gate.
+- Wording sync (next TECH-STACK/PRD touch): "maps 1:1 off the legacy Alembic history" now means table-level re-expression, not revision replay (DB.md decision: single fresh baseline migration).
