@@ -6,10 +6,10 @@ Owner: architect (bootstrapped on onboarding).
 
 | Layer | Technology | Locked Version | Source |
 |---|---|---|---|
-| Language / Runtime | Node.js LTS | 22.23.5 | planned (Dockerfile, `.nvmrc`) |
+| Language / Runtime | Node.js 24 LTS (active LTS) | 24.23.0 | planned (Dockerfile, `.nvmrc`) |
 | Framework (full-stack) | Next.js (App Router) | 15.5.29 | planned (package.json) |
 | UI library | React + react-dom | 19.3.0 | planned (package.json) |
-| Language | TypeScript | 5.9.3 | planned (package.json) |
+| Language | TypeScript | 6.0.3 | planned (package.json) |
 | Type definitions | @types/react / @types/react-dom / @types/node | 19.3.3 / 19.3.0 / 22.20.7 | planned (package.json) |
 | Database | PostgreSQL (image `postgres:16.16-alpine`) | 16.16 | planned (compose) |
 | ORM + migrations | drizzle-orm + drizzle-kit | 0.45.4 / 0.31.11 | planned (package.json) |
@@ -22,16 +22,16 @@ Owner: architect (bootstrapped on onboarding).
 | Styling | Bootstrap + bootstrap-icons | 5.3.2 / 1.11.3 | planned (package.json) |
 | Testing | vitest (unit + integration) + @playwright/test (E2E) | 5.1.2 / 1.65.2 | planned (package.json) |
 | Lint | eslint + eslint-config-next | 9.39.5 / 15.5.29 | planned (package.json) |
-| Container base | node (multi-stage build, non-root runtime) | 22.23.5-alpine | planned (Dockerfile) |
+| Container base | node (multi-stage build, non-root runtime) | 24.23.0-alpine | planned (Dockerfile) |
 
 Notes:
 
 - **ORM choice: Drizzle** over Prisma 8 — TypeScript-first schema (no codegen skew), no native engine binary (simpler multi-stage non-root Docker image), SQL-like builder supports the transactional stock-check that fixes legacy defect N9, and the built-in migrator (`drizzle-orm/migrator` + `__drizzle_migrations`) maps 1:1 off the legacy Alembic migration history. Prisma 8 (pure TS) was compared but is mid-major-transition; Drizzle is the simpler, more stable fit. Formal ADR to be recorded in the `docs/ARCHITECTURE.md` step.
 - **eslint pinned to 9.39.5** (latest 9.x) because `eslint-config-next@15.5.29` peer-declares `eslint ^7.23.0 || ^8.0.0 || ^9.0.0`; ESLint 10.x is not permitted by the Next 15 config.
-- **Next.js locked to the 15.x line** per approved scope (current overall stable is 16.5.0; 16.x is out of scope). `next@15.5.29` engines: `^18.18.0 || ^19.8.0 || >=20.0.0` — Node 22.23.5 satisfies this.
+- **Next.js locked to the 15.x line** per approved scope (current overall stable is 16.5.0; 16.x is out of scope). `next@15.5.29` engines: `^18.18.0 || ^19.8.0 || >=20.0.0` — Node 24.23.0 satisfies this.
 - **ioredis 6.x uses RESP3 by default.** If a command must keep legacy RESP2 reply shapes (`hgetall`, `zrange WITHSCORES`, `xrange`, `keys`, `type`), construct the client with `protocol: 2`.
-- **TypeScript pinned to 5.9.3** (latest of the approved 5.x line); the latest stable overall is 6.0.3 — see open questions.
-- **Node 22 is in maintenance mode as of Dec 2026** (active LTS is Node 24); Node 22 was explicitly approved — see open questions.
+- **TypeScript pinned to 6.0.3** — the latest stable of the approved 6.x line (user-approved 2026-12-05, OQ-6; choice delegated to the coordinator). Registry check 2026-12-05: the npm `latest` dist-tag is 7.0.2 (7.x is out of scope); 6.0.3 is the highest published non-prerelease 6.x (6.0.4 and 6.1.0 do not exist on the registry).
+- **Node 24 is the active LTS line** (Node 22 entered maintenance mode in Dec 2026). Pinned to 24.23.0 (user-approved 2026-12-05, OQ-6; choice delegated to the coordinator): the deployment is Dockerized, so the pinned `node:24.23.0-alpine` base image is what matters, not host-platform support; Render and Railway both fully support Docker images. 24.23.0 is the latest v24.x per nodejs.org (2026-12-05) and the alpine tag is verified on Docker Hub.
 - **pdfkit 0.21.0** chosen over `@react-pdf/renderer` 4.9.2 (which itself bundles pdfkit 0.21.0): a lighter streaming API with no React-runtime coupling inside route handlers. ADR deferred to the `docs/ARCHITECTURE.md` step.
 - **Mailer is env-var driven:** local SMTP via nodemailer, Resend in the cloud; the dead legacy SendGrid integration is dropped.
 - **Bootstrap 5.3.2 / bootstrap-icons 1.11.3** carried over at legacy parity for the dark theme; the theme decision belongs to `docs/DESIGN.md`.
