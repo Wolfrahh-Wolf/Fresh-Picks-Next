@@ -21,7 +21,7 @@ Fresh Picks is being migrated from a legacy Flask monolith (2 gunicorn workers o
 - **In scope:** the new app at the repo root (`src/`, `public/`, `tests/`, `e2e/`, config files).
 - **Out of scope:** the legacy repo (frozen, read-only reference), hosting infrastructure changes beyond Docker Compose, and any decision owned by a linked doc (API shapes, schema, security values, UI, operations).
 - This document stays system-level: every obligation gets a **named mechanism + FR/NFR pointer**; parameter-level detail is delegated to the linked docs.
-- Items **D1–D4** and **OQ-1–6** from `docs/PRD.md` are carried below as **working assumptions (pending user approval/answer)** — they are *not* final.
+- Items **D1–D4** and **OQ-1–6** from `docs/PRD.md` are **resolved and user-approved (2026-12-05)**; the locked values are normative and reflected where they apply below.
 
 ## Quality attributes
 
@@ -33,18 +33,18 @@ Fresh Picks is being migrated from a legacy Flask monolith (2 gunicorn workers o
 | Ownership enforcement | User-scoped resources resolve only for the session's own user (or admin) | Service-layer authz on every cart/order/receipt/profile read and write; foreign IDs → 403/404 | FR-022, FR-023, N1 |
 | Receipt email reliability | Failures visible, retry offered | `OrderService.emailReceipt` returns the mailer result; failure → error response with retry (never silent success, never 500) | FR-024, N26, F4 |
 | OTP integrity | 6+ digits, salted hash at rest, constant-time compare, attempt-limited, indexed expiry (no full-table deletes) | `AuthOtpService` (hash + attempt counter + indexed expiry column) | FR-002, FR-006, N3–N5, N19 |
-| Login/OTP rate limiting | 429 past limits, values fixed in SECURITY.md | `AuthLoginService` / `AuthOtpService` limits (thresholds: OQ-2 working assumption) | FR-001, NFR-003 |
+| Login/OTP rate limiting | 429 past limits, values fixed in SECURITY.md | `AuthLoginService` / `AuthOtpService` limits (thresholds locked per resolved OQ-2: login 5/15 min per account+IP, OTP verify 5/flow, OTP send 3/hr/email) | FR-001, NFR-003 |
 | Password reset | Hashed token, 15-min validity, 3-hr cooldown per account | `AuthResetService` | FR-003, FR-004, N4, N5 |
 | Uniform session invalidation | All sessions die on change **and** reset | `session_version` bump + signed stateless cookie validation (ADR 0004) | FR-005, N8 |
-| Webhook integrity | Tamper-proof, replay-safe, idempotent | `WebhookService`: HMAC-SHA256 signature, `ts`+`nonce` replay window (Redis SETNX), idempotent create on `payment.succeeded`; `payment.failed` behaviour per OQ-1 | FR-025, F5, N11 |
+| Webhook integrity | Tamper-proof, replay-safe, idempotent | `WebhookService`: HMAC-SHA256 signature, `ts`+`nonce` replay window (Redis SETNX), idempotent create on `payment.succeeded`; on `payment.failed` cancels still-`Order Placed` orders + restores stock, user's cart persists (resolved OQ-1) | FR-025, F5, N11 |
 | Live admin orders | Updates reach every admin container | SSE fan-out over Redis pub/sub, per-container subscriber (ADR 0003) | FR-028, N2 |
 | Admin list performance | Constant queries regardless of row count | Batched/indexed enrichment (eager joins, IN-sets), ≤ 5 queries per list/page | FR-030, N14, N19 |
 | Cache correctness | No stale authz, no divergent state | `CacheService`: caches only serializable/eager-query responses; keys embed role + subject scope; mutations invalidate by key; Redis mandatory (no per-process fallback, D4) | N22, N27 |
-| Config integrity | No import-time env snapshot; fail fast | Single config object built once in `src/lib/config` via the `instrumentation.ts` startup hook; unknown/missing values fail boot naming the variable | NFR-004, N10 |
+| Config integrity | No import-time env snapshot; fail fast | Single config object built once in `src/lib/config` via the `instrumentation.ts` startup hook; unknown/missing values fail boot naming the variable; business config such as `FREEBIE_TRIGGER_AMOUNT` (freebie trigger amount, default 500 — FR-018) is part of the same validated object | NFR-004, N10, FR-018 |
 | Structured logging | Machine-parseable, correlated | `src/lib/logger`: one JSON object per line, `request_id` on every line | NFR-005 |
 | Health | Liveness + readiness | `GET /api/health` (readiness: Postgres `SELECT 1` + Redis `PING`) | NFR-006 |
 | Graceful shutdown | No dropped in-flight requests | SIGTERM → stop accepting, drain within 10–30 s, close pools | NFR-007 |
-| Latency | **Open** — target TBD | Hot path bounded by eager queries (1 DB round-trip + 1 Redis round-trip); target to be set by user | NFR-008, OQ-3 |
+| Latency | **Locked (resolved OQ-3):** API p95 < 300 ms; interactive page loads < 1 s at p95 (single user, compose reference environment, 1,000 seeded rows) | Hot path bounded by eager queries (1 DB round-trip + 1 Redis round-trip) | NFR-008, OQ-3 |
 | Testability | Offline unit + integration; real-browser E2E | vitest (unit + integration against a dedicated test Postgres), Playwright E2E; Razorpay and mail behind interfaces with stubs rejected at production startup (ADR 0005) | NFR-011 |
 | ID stability | `U/A/V/VF/D####` never collides after deletes | `src/lib/ids`: max-scan allocation, not `count+1` | FR-036 |
 
@@ -79,7 +79,7 @@ Fresh Picks is being migrated from a legacy Flask monolith (2 gunicorn workers o
 
 1. **Checkout (FR-013/014/019, N9):** `POST /api/orders` → `OrderService.placeOrder`: recompute line totals and grand total server-side from current catalog (freebies applied inline, FR-018) → one Postgres transaction: conditional atomic stock decrement per line, insert order + items (`ORD####` number, unique `razorpay_payment_id`) → create Razorpay order → return payment intent. Any line failing stock rolls back the whole transaction — no partial orders, no oversell.
 2. **Cancel (FR-021, N25):** `OrderService.cancel` (customer pre-payment; admin per policy) → transaction restores stock, marks order, publishes an SSE event.
-3. **Payment webhook (FR-025, F5, N11):** `POST /api/webhook/razorpay` → `WebhookService`: HMAC-SHA256 verify → `ts` within replay window → `nonce` recorded via Redis SETNX (reject replays) → idempotent apply by event id: on `payment.succeeded` create the order if it does not exist yet (so an order is never lost when the client never calls verify) → status transition in a transaction → publish SSE event. `payment.failed` behaviour per OQ-1 (working assumption: legacy parity, A5).
+3. **Payment webhook (FR-025, F5, N11):** `POST /api/webhook/razorpay` → `WebhookService`: HMAC-SHA256 verify → `ts` within replay window → `nonce` recorded via Redis SETNX (reject replays) → idempotent apply by event id: on `payment.succeeded` create the order if it does not exist yet (so an order is never lost when the client never calls verify) → status transition in a transaction → publish SSE event. On `payment.failed` (resolved OQ-1, legacy parity A5): cancel any order still in `Order Placed` — status `Cancelled`, stock restored (FR-021 semantics) — **without discarding the user's cart**: cart items persist and a later checkout can reuse them (FR-025).
 4. **Login / OTP (FR-001/002/006, N3–N5, N19):** `POST /api/auth/login` → verify credentials → mint 6+ digit OTP, store salted hash with 10-min expiry + attempt counter → send via `Mailer` (ADR 0005, template: OTP register) → verify endpoint consumes the hash (constant-time compare, attempt-limited, indexed expiry) → issue session cookie (ADR 0004).
 5. **Password change / reset (FR-003/004/005, N4–N5, N8):** reset token hashed, 15-min validity, 3-hr cooldown per account; on successful change **or** reset, `session_version` increments and cache keys are dropped → every previously issued cookie is invalid on every container.
 6. **Admin live stream (FR-028, N2):** SSE route handler → per-container ioredis subscriber (dedicated connection, ADR 0003) → `event: order` / `data: json` with monotonic `id:`; reconnect with `Last-Event-ID` = bounded snapshot + live tail.
@@ -109,10 +109,10 @@ Values and parameters (hashing algorithm, rate-limit numbers, cookie attributes,
 
 ## Deployment topology
 
-- One multi-stage Docker image: build on `node:22.23.5-alpine` → runtime runs **non-root**; `output: 'standalone'` with `public/` and `.next/static` copied in. The image runs the entire app (UI + API).
+- One multi-stage Docker image: build on `node:24.23.0-alpine` → runtime runs **non-root**; `output: 'standalone'` with `public/` and `.next/static` copied in. The image runs the entire app (UI + API).
 - Compose services: `app` (**2 replicas** — the two-container requirement, A6/FR-028), `postgres:16.16-alpine` (named volume, healthcheck), `redis:7.4-alpine`. No external load balancer is required by the PRD; if one is placed in front, any rotation policy works (instances are stateless).
 - **Startup:** `instrumentation.ts` `register()` → config built + validated (fail-fast, named variable on error) → pools connect → migrations applied (`drizzle-orm/migrator`) → server accepts traffic. **Shutdown:** SIGTERM/SIGINT → stop accepting → drain in-flight requests and pending work within a 10–30 s window → close pools (NFR-007).
-- Full runbook (env matrix, ports, volumes, backups, rollout, key-rotation step per OQ-5): `docs/DEPLOYMENT.md`.
+- Full runbook (env matrix, ports, volumes, backups, rollout; key rotation: none after cutover, resolved OQ-5): `docs/DEPLOYMENT.md`.
 
 ## Observability
 
@@ -120,26 +120,26 @@ Values and parameters (hashing algorithm, rate-limit numbers, cookie attributes,
 - **Request id:** generated per request, honoured from an inbound `X-Request-Id` when present, propagated into logs and typed error responses (NFR-007).
 - **Health:** `GET /api/health` — liveness (process) and readiness (Postgres `SELECT 1`, Redis `PING`; 503 when unready) for container orchestration (NFR-006).
 - **Graceful shutdown:** SIGTERM/SIGINT → drain within the 10–30 s window → close pools; no background work beyond in-flight requests exists by design (NFR-007).
-- **Metrics:** no external APM in scope; JSON logs + the health endpoint are the observability surface. Revisit when NFR-008 lands (OQ-3).
+- **Metrics:** no external APM in scope; JSON logs + the health endpoint are the observability surface. Revisit if the locked NFR-008 latency targets (resolved OQ-3) are at risk in the load test.
 
 ## Risks and trade-offs
 
-- **Latency target open (NFR-008 / OQ-3):** no numeric SLO yet; hot paths are bounded by eager queries (1 DB round-trip + 1 Redis round-trip). *Working assumption — target pending user answer at the plan gate.*
+- **Latency target (NFR-008 / OQ-3, resolved 2026-12-05):** locked at API p95 < 300 ms and interactive page loads < 1 s at p95 (single user, compose reference environment, 1,000 seeded rows); hot paths are bounded by eager queries (1 DB round-trip + 1 Redis round-trip); the load test at the locked target is the verification (NFR-008).
 - **At-least-once SSE (ADR 0003):** duplicates after reconnect and loss while all subscribers are down; compensated by snapshot-on-reconnect; the admin UI must dedupe on order id + status.
 - **No per-session revocation (ADR 0004):** documented non-goal; uniform invalidation via `session_version` bump remains available for change/reset/disable.
 - **Webhook nonce path fails closed on Redis outage:** legitimate webhooks are rejected until Redis recovers; Razorpay retries make this self-healing.
 - **Single Postgres, no replica:** availability follows the volume + backup policy in `docs/DEPLOYMENT.md`; acceptable at this scale.
-- **Working assumptions carried from `docs/PRD.md` — pending user approval/answer, none of these is final:**
-  - **D1 (proposed drop):** SendGrid provider entries — dead and unsafe (3 scripts hardcode a live key); mail = SMTP/Resend only (F9, N6, N23).
-  - **D2 (proposed drop):** dead `_apply_freebies` function; live freebie behaviour is ported inline at checkout (FR-018), the dead code is not (N24).
-  - **D3 (proposed drop):** root-level `test_api.py`/`test_db.py`/`test_mail.py` scripts; replaced by the new vitest + Playwright suite (N30).
-  - **D4 (proposed drop):** in-process `SimpleCache` fallback — divergent per-process cache is a hazard (N2 class); Redis is **mandatory** in the new app.
-  - **OQ-1:** `payment.failed` webhook behaviour — default working assumption: preserve legacy cancellation of still-`Order Placed` orders (parity, A5) pending user decision.
-  - **OQ-2:** rate-limit thresholds — working-assumption proposal: login 5/15 min per account+IP; OTP verify 5 attempts per flow; OTP send 3/hour/email; final values land in `docs/SECURITY.md`.
-  - **OQ-3:** confirm/set the NFR-008 performance target.
-  - **OQ-4:** admin order deletion — default working assumption: hard delete (legacy parity); soft delete + audit is the alternative.
-  - **OQ-5:** rotate legacy credentials (committed `.env` in legacy git history, F7) as an explicit cutover step.
-  - **OQ-6:** stack versions (TS 5.9.3 vs 6.0.3, Node 22 vs 24) — this architecture assumes the already-locked `docs/TECH-STACK.md` values.
+- **D1–D4 and OQ-1–6 — all resolved and user-approved 2026-12-05 (normative in `docs/PRD.md`):**
+  - **D1 (drop, APPROVED):** SendGrid provider entries — dead and unsafe (3 scripts hardcode a live key); mail = SMTP/Resend only (F9, N6, N23).
+  - **D2 (drop, APPROVED, amended):** dead `_apply_freebies` function; live freebie behaviour is ported inline at checkout with a configurable trigger amount (`FREEBIE_TRIGGER_AMOUNT` env var via `src/lib/config`, default ₹500 — FR-018), the dead code is not (N24).
+  - **D3 (drop, APPROVED):** root-level `test_api.py`/`test_db.py`/`test_mail.py` scripts; replaced by the new vitest + Playwright suite (N30).
+  - **D4 (drop, APPROVED):** in-process `SimpleCache` fallback — divergent per-process cache is a hazard (N2 class); Redis is **mandatory** in the new app.
+  - **OQ-1 (RESOLVED):** `payment.failed` webhook — legacy parity kept: cancel still-`Order Placed` orders and restore stock, and the user's cart **persists** after the cancellation (FR-025).
+  - **OQ-2 (RESOLVED):** rate-limit thresholds accepted as proposed: login 5/15 min per account+IP; OTP verify 5 attempts per flow; OTP send 3/hour/email (NFR-003; implementing values in `docs/SECURITY.md`).
+  - **OQ-3 (RESOLVED):** NFR-008 locked — API p95 < 300 ms; interactive page loads < 1 s at p95 (single user, compose reference environment, 1,000 seeded rows).
+  - **OQ-4 (RESOLVED):** admin order deletion — **soft delete** (user-approved deviation from legacy hard delete): the row is retained and marked, excluded from every admin list, stream, and analytics view; the marked row is the audit trail (FR-030).
+  - **OQ-5 (RESOLVED):** legacy key rotation — **no rotation after cutover** (committed `.env` in legacy git history, F7); rotation remains an option when the legacy app is decommissioned.
+  - **OQ-6 (RESOLVED):** stack versions — **Node 24 (active LTS) + TypeScript 6.x latest stable**, delegated to the coordinator and pinned in `docs/TECH-STACK.md` (Node 24.23.0 / `node:24.23.0-alpine`; TypeScript 6.0.3); this architecture assumes those locked values.
 
 ## Related decisions
 

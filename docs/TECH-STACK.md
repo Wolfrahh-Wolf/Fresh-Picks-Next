@@ -10,7 +10,7 @@ Owner: architect (bootstrapped on onboarding).
 | Framework (full-stack) | Next.js (App Router) | 15.5.29 | planned (package.json) |
 | UI library | React + react-dom | 19.3.0 | planned (package.json) |
 | Language | TypeScript | 6.0.3 | planned (package.json) |
-| Type definitions | @types/react / @types/react-dom / @types/node | 19.3.3 / 19.3.0 / 22.20.7 | planned (package.json) |
+| Type definitions | @types/react / @types/react-dom / @types/node | 19.3.3 / 19.3.0 / 24.19.4 | planned (package.json) |
 | Database | PostgreSQL (image `postgres:16.16-alpine`) | 16.16 | planned (compose) |
 | ORM + migrations | drizzle-orm + drizzle-kit | 0.45.4 / 0.31.11 | planned (package.json) |
 | DB driver | postgres (postgres.js) | 4.2.0 | planned (package.json) |
@@ -32,6 +32,7 @@ Notes:
 - **ioredis 6.x uses RESP3 by default.** If a command must keep legacy RESP2 reply shapes (`hgetall`, `zrange WITHSCORES`, `xrange`, `keys`, `type`), construct the client with `protocol: 2`.
 - **TypeScript pinned to 6.0.3** — the latest stable of the approved 6.x line (user-approved 2026-12-05, OQ-6; choice delegated to the coordinator). Registry check 2026-12-05: the npm `latest` dist-tag is 7.0.2 (7.x is out of scope); 6.0.3 is the highest published non-prerelease 6.x (6.0.4 and 6.1.0 do not exist on the registry).
 - **Node 24 is the active LTS line** (Node 22 entered maintenance mode in Dec 2026). Pinned to 24.23.0 (user-approved 2026-12-05, OQ-6; choice delegated to the coordinator): the deployment is Dockerized, so the pinned `node:24.23.0-alpine` base image is what matters, not host-platform support; Render and Railway both fully support Docker images. 24.23.0 is the latest v24.x per nodejs.org (2026-12-05) and the alpine tag is verified on Docker Hub.
+- **@types/node pinned to 24.19.4** — the latest stable 24.x on the npm registry (verified 2026-12-05: semver range `24` resolves to 24.19.4; the `latest` dist-tag is 26.6.11, which tracks Node 26 and is out of scope), matching the Node 24.23.0 runtime locked under OQ-6. Supersedes the earlier 22.20.7 pin, which matched the pre-decision Node 22 runtime.
 - **pdfkit 0.21.0** chosen over `@react-pdf/renderer` 4.9.2 (which itself bundles pdfkit 0.21.0): a lighter streaming API with no React-runtime coupling inside route handlers. ADR deferred to the `docs/ARCHITECTURE.md` step.
 - **Mailer is env-var driven:** local SMTP via nodemailer, Resend in the cloud; the dead legacy SendGrid integration is dropped.
 - **Bootstrap 5.3.2 / bootstrap-icons 1.11.3** carried over at legacy parity for the dark theme; the theme decision belongs to `docs/DESIGN.md`.
