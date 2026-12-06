@@ -20,4 +20,4 @@ Owner: coordinator. Module-wise index of work; details live in linked task files
 - M4: drops + open questions answered by user 2026-12-05; ADRs 0001–0005 flip to `accepted` only at the M3 plan gate.
 - Wording sync (next TECH-STACK/PRD touch): "maps 1:1 off the legacy Alembic history" now means table-level re-expression, not revision replay (DB.md decision: single fresh baseline migration).
 - OQ-4 PRD wording: RESOLVED 2026-12-06 — user declined the fix; PRD framing stays as-is (soft-delete decision unchanged).
-- Doc cycle paused after API-CONTRACTS.md commit (user hold 2026-12-05): DESIGN.md, SECURITY.md, DEPLOYMENT.md pending user go-ahead.
+- Doc cycle resumed 2026-12-06 (user go-ahead): DESIGN.md done (8 open questions OQ-1–OQ-8 pending user confirmation); next SECURITY.md (NFR-003 limits + hashing algorithm call), then DEPLOYMENT.md.
