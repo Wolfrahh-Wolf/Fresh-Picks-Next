@@ -17,6 +17,7 @@ Owner: architect (bootstrapped on onboarding).
 | Cache + pub/sub | Redis (image `redis:7.4-alpine`) | 7.4 | planned (compose) |
 | Redis client | ioredis | 6.1.1 | planned (package.json) |
 | Payments | Razorpay Node SDK | 2.9.8 | planned (package.json) |
+| Password hashing | bcrypt (NAPI addon, prebuilt binaries — see notes) | 6.0.0 | planned (package.json) |
 | Email | Resend Node SDK + nodemailer (SMTP fallback) | 6.41.0 / 10.6.3 | planned (package.json) |
 | PDF receipts | pdfkit (embeds DejaVu TTF via fontkit) | 0.21.0 | planned (package.json) |
 | Styling | Bootstrap + bootstrap-icons | 5.3.2 / 1.11.3 | planned (package.json) |
@@ -36,6 +37,7 @@ Notes:
 - **pdfkit 0.21.0** chosen over `@react-pdf/renderer` 4.9.2 (which itself bundles pdfkit 0.21.0): a lighter streaming API with no React-runtime coupling inside route handlers. ADR deferred to the `docs/ARCHITECTURE.md` step.
 - **Mailer is env-var driven:** local SMTP via nodemailer, Resend in the cloud; the dead legacy SendGrid integration is dropped.
 - **Bootstrap 5.3.2 / bootstrap-icons 1.11.3** carried over at legacy parity for the dark theme; the theme decision belongs to `docs/DESIGN.md`.
+- **bcrypt pinned to 6.0.0** — the npm `latest` dist-tag (verified against registry.npmjs.org 2026-12-06); the FR-007 password-hashing library, user-approved 2026-12-06 (OQ-SEC-1 resolved). bcrypt 6.x is a **NAPI native addon, not pure JS**: the tarball ships prebuilt NAPI binaries in `prebuilds/` (built with `prebuildify --napi --tag-libc`, libc-tagged — `prebuilds/linux-x64/` contains both `bcrypt.glibc.node` and `bcrypt.musl.node`, verified 2026-12-06). Install uses `node-gyp-build`, which selects the matching prebuild, so the pinned `node:24.23.0-alpine` (musl) base needs **no compile toolchain** in the Docker build. If a target ever lacks a prebuild, install falls back to compiling (needs `python3`, `make`, `g++` in the deps stage) — not expected for the locked base image.
 
 ## Missing `stack-*` Skill References
 
