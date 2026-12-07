@@ -1,6 +1,6 @@
 # 0005. Env-selected mailer abstraction (SMTP via nodemailer, Resend) over provider branching in callers
 
-- Status: proposed
+- Status: accepted (2026-12-07, M3 plan gate)
 - Date: 2026-12-04
 
 ## Context

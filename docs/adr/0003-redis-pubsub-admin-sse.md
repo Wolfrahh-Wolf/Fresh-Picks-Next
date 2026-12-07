@@ -1,6 +1,6 @@
 # 0003. Redis pub/sub as the fan-out bus for the admin live-order SSE
 
-- Status: proposed
+- Status: accepted (2026-12-07, M3 plan gate)
 - Date: 2026-12-04
 
 ## Context

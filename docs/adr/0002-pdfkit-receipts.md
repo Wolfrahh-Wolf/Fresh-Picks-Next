@@ -1,6 +1,6 @@
 # 0002. pdfkit for order receipts over @react-pdf/renderer
 
-- Status: proposed
+- Status: accepted (2026-12-07, M3 plan gate)
 - Date: 2026-12-04
 
 ## Context

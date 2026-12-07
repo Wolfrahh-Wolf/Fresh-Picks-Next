@@ -1,6 +1,6 @@
 # 0001. Drizzle ORM over Prisma for PostgreSQL access
 
-- Status: proposed
+- Status: accepted (2026-12-07, M3 plan gate)
 - Date: 2026-12-04
 
 ## Context

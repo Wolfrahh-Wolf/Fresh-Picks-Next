@@ -1,6 +1,6 @@
 # 0004. Session mechanism: signed stateless cookie + `session_version` over a Redis server-side session store
 
-- Status: proposed
+- Status: accepted (2026-12-07, M3 plan gate)
 - Date: 2026-12-04
 
 ## Context
