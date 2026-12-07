@@ -9,10 +9,10 @@ Owner: architect. Status: draft
 3. **Server-authoritative data.** All money (cart/checkout totals), stock, order state, freebie eligibility and the caller's role come from the server (API-CONTRACTS). The client renders; it never computes money or stock. (Legacy computed cart totals client-side — a documented change, not a design choice.)
 4. **Dark-only theme.** One theme, the legacy `dark-theme.css` palette. No light theme, no theme toggle.
 5. **Bootstrap 5.3.2 + bootstrap-icons 1.11.3, no CDN.** Legacy loads both from CDN (`base.html` L12–17); the new app serves the same pinned versions locally (ARCHITECTURE: "No CDN … is introduced"). No other UI library is added; no Chart.js (analytics bars are pure CSS, as in legacy). The legacy client-side PDF dependency (html2pdf.js 0.10.1 CDN) does not carry over — receipts are server-generated (ADR-0002); the UI (download button) is unchanged.
-6. **Exact copy preservation.** User-visible strings (headings, buttons, toasts, alerts, modal text, emoji) are carried over verbatim from legacy, including known legacy copy bugs, which are preserved as-is and flagged under Open questions rather than silently "fixed".
+6. **Exact copy preservation.** User-visible strings (headings, buttons, toasts, alerts, modal text, emoji) are carried over verbatim from legacy, including known legacy copy bugs, which are preserved as-is and flagged under Open questions rather than silently "fixed" (a user-approved fix is recorded as an explicit deviation — OQ-2, 2026-12-06).
 7. **Uniform error surface.** All API errors render the uniform envelope `{"status":"ERROR","message":<string>}` (API-CONTRACTS conventions) into the page's existing alert box or toast, using the exact contract strings. HTTP codes are now meaningful (legacy sent 200 + `ERROR`); 429 bodies add `retry_after` (seconds) and a `Retry-After` header.
 8. **Every screen specifies its states.** Each screen below specifies loading, empty, error, success and permission-denied states, including the fixed states mandated for this spec: 409 insufficient stock, 429 rate limiting, expired pending checkout (15 min), `payment.failed` webhook outcome, admin soft-deleted orders, and the register/verify OTP split (no account before verify).
-9. **Responsive and accessibility as documented, not invented.** Legacy responsive rules and ARIA usage are documented verbatim in their sections. Anything legacy does not do is an open question, not a new requirement.
+9. **Responsive and accessibility as documented, not invented.** Legacy responsive rules and ARIA usage are documented verbatim in their sections. Anything legacy does not do is an open question, not a new requirement (all open questions were resolved by the user on 2026-12-06 — see Open questions; OQ-6 made four a11y gaps approved fixes).
 
 ## Information architecture
 
@@ -109,8 +109,8 @@ Three roles: **anonymous**, **user** (logged-in customer), **admin** (store oper
 
 ### Mapping gaps (recorded, none silently dropped)
 
-- **G1 — no legacy 404/403/error page.** The 17 legacy templates contain no error template. The new app needs `not-found` and a 403/error surface; no legacy design exists, so a minimal token-consistent design is required (Open question OQ-3).
-- **G2 — `/presentation` kept as-is.** Static marketing page that names legacy-only technology (C binaries, SHA-256, self-signed X.509, intranet `0.0.0.0`). Mapped, not rewritten (OQ-7).
+- **G1 — no legacy 404/403/error page.** The 17 legacy templates contain no error template. The new app needs `not-found` and a 403/error surface; no legacy design exists, so a minimal token-consistent design is required (OQ-3, resolved 2026-12-06 — approved as specified).
+- **G2 — `/presentation`: structure kept, content replaced.** Static marketing page; the legacy content named legacy-only technology (C binaries, SHA-256, self-signed X.509, intranet `0.0.0.0`). Resolved (OQ-7, user-approved 2026-12-06): the page structure/layout is kept, its content is replaced with the approved project summary (S2).
 - **G3 — legacy `GET /logout` page route** (client-driven redirect page) is folded into the navbar logout flow (`POST /api/auth/logout`); no standalone logout page in the new route table.
 - **G4 — legacy page routes were unauthenticated** (F1); gating is a new-app addition (see Roles and visibility).
 - **G5 — `GET /health` → `GET /api/health`** is the only path change among the 60 routes.
@@ -174,7 +174,7 @@ Current password + new password (strength bar + requirements checklist) → `POS
 
 ### U8 — Admin order deletion (fixed state: soft delete)
 
-Admin **DELETE** `/api/admin/orders/{id}` → the row is **retained and marked deleted** (`deleted_at`/`deleted_by`, per `docs/DB.md`), and **if the status is `Order Placed`, it is set to `Cancelled`** — with **no stock restore** (the goods may already be packed; stock was deducted at order creation — API-CONTRACTS L373). This is a user-approved deviation from legacy hard delete (PRD OQ-4, 2026-12-05). The marked row is the **audit trail** (FR-030): it is **excluded from every admin list, the SSE stream, and all analytics views**. No admin UI surface renders it. See Open question OQ-4 (the brief's "show/flag `deleted_at`" wording vs the locked docs).
+Admin **DELETE** `/api/admin/orders/{id}` → the row is **retained and marked deleted** (`deleted_at`/`deleted_by`, per `docs/DB.md`), and **if the status is `Order Placed`, it is set to `Cancelled`** — with **no stock restore** (the goods may already be packed; stock was deducted at order creation — API-CONTRACTS L373). This is a user-approved deviation from legacy hard delete (PRD OQ-4, 2026-12-05). The marked row is the **audit trail** (FR-030): it is **excluded from every admin list, the SSE stream, and all analytics views**. No admin UI surface renders it. See OQ-4 (resolved 2026-12-06: no UI display — the spec follows the locked docs).
 
 ## Screens and states
 Cover loading, empty, error, success and permission-denied states.
@@ -194,11 +194,13 @@ Static marketing page, no API calls, no dynamic states.
 - **Portal cards:** "Admin Portal" card → "Admin Login" (`bi-shield-lock`) → `/login/admin`; "User Portal" card → `/login/user`.
 - **Quick Demo Access card** (`bi-key` / `bi-key-fill`): demo credentials `Admin` / `Admin@123` and `User` / `User@123` in `code` elements.
 - **Sections:** "Algorithmic Core" (`bi-diagram-3-fill`) and "Cloud Infrastructure & Stack" (`bi-cloud-fill`).
-- **States:** none (static). Kept as-is, including legacy-only tech claims (OQ-7).
+- **States:** none (static). Kept as-is (1:1), including its legacy tech-claim sections (e.g. the "SHA-256 Cryptography" badge) — OQ-7 covered `/presentation` only.
 
 ### S2 — `/presentation` (public, `presentation.html`)
 
-Static marketing page; **kept verbatim** (G2/OQ-7) — it names legacy-only technology (C binaries, SHA-256, self-signed X.509 certificates, intranet `0.0.0.0` deployment). No dynamic states.
+Static marketing page. **Resolved (OQ-7, user-approved 2026-12-06):** keep the legacy page structure and layout; replace its content with the approved project summary below — the legacy content (C binaries, SHA-256, self-signed X.509 certificates, intranet `0.0.0.0` deployment) is dropped.
+- **Approved content (verbatim):** Fresh Picks Next is a production-grade grocery e-commerce app. Frontend: Next.js 15 (App Router) + React 19 + TypeScript, styled with Bootstrap 5.3 and the Fresh Picks design system. Backend: Next.js route handlers, PostgreSQL via Drizzle ORM, Redis for sessions, caching, rate limiting and realtime pub/sub. Payments: Razorpay with signature-verified, replay-safe webhooks. Email: SMTP locally, Resend in the cloud. Realtime: Server-Sent Events for live admin order updates. Deployment: Docker Compose — app + Postgres + Redis, with migrations, seeds and health checks on start.
+- **States:** none (static).
 
 ### S3 — `/login/[role]` (public, `login.html`)
 
@@ -221,8 +223,8 @@ Static marketing page; **kept verbatim** (G2/OQ-7) — it names legacy-only tech
 ### S6 — `/dashboard` (user, `user_home.html`)
 
 - **Layout:** welcome banner (`.welcome-banner`, 4px accent left border) "Hey, {username}! 👋" (username in accent-light); three nav cards — Shop (3px accent left border → `/shop`), My Orders (3px success → `/orders`), Profile (3px warning → `/profile`); **Account Information** card (`.profile-field` rows: Username, User ID as `.id-badge`, email/phone/address per `GET /api/users/me`); quick-actions/logout card.
-- **States:** loading — spinner during `GET /api/users/me` (user role only); error — alert on fetch failure; empty — n/a; success — fields populated; permission-denied — no session → `/login/user`, admin session → 403.
-- **Legacy copy bug (recorded as-is, OQ-2):** the logout card copy reads "End your current admin session." on the **user** page.
+- **States:** loading — spinner during `GET /api/users/me` (user role only); error — alert on fetch failure; empty — n/a; success — fields populated; permission-denied — no session → `/login/user`, admin role → 403.
+- **Logout card copy (user-approved deviation from legacy 1:1 — OQ-2, 2026-12-06):** the card reads **"End your current session."** — the legacy admin-worded variant on the user page is dropped.
 
 ### S7 — `/profile` (user, `profile.html`)
 
@@ -301,11 +303,11 @@ Five-state wizard; `pageTitle` and step indicator (`[1, 2, 3, 5]`) update per st
 
 ### S17 — 404 `not-found` (new, G1)
 
-No legacy design exists. Minimal page in the shared shell (navbar + footer, token palette) with a 404 message and a link back to the role-appropriate home. Exact copy is an open question (OQ-3).
+No legacy design exists. Minimal page in the shared shell (navbar + footer, token palette) with a 404 message and a link back to the role-appropriate home. Exact copy is approved as specified (OQ-3, resolved 2026-12-06).
 
 ### S18 — 403 forbidden (new, G4)
 
-Rendered when a logged-in role opens a page it may not (user → `/admin/*`, admin → user pages). Minimal token-consistent page: message + link to the role's home. Exact copy is an open question (OQ-3).
+Rendered when a logged-in role opens a page it may not (user → `/admin/*`, admin → user pages). Minimal token-consistent page: message + link to the role's home. Exact copy is approved as specified (OQ-3, resolved 2026-12-06).
 
 ### Realtime UX — admin order stream (SSE, ADR-0003)
 
@@ -442,21 +444,26 @@ What the legacy UI actually does (verified in the templates) — ported verbatim
 - Semantic structure: `nav` / `header` / `footer` elements; one `h1` per page.
 - Keyboard: Bootstrap buttons/inputs/modals are keyboard-operable as shipped.
 
-**Gaps (legacy does not do these; documented, not required — see Open questions):**
+**Approved fixes (user-approved 2026-12-06 — OQ-6; the four legacy gaps below are requirements for the new app. No visual change: look, copy and flows stay 1:1; production-grade bar):**
 
-- No skip-to-content link.
-- No `prefers-reduced-motion` handling for `pulse` / `fp-pulse-green` / `spin` animations.
-- WCAG contrast for `--text-muted` (`#858585`) on `--bg-main` (`#1e1e1e`) is not verified in legacy; not re-judged here.
-- Interactive `div`s with `onclick` (slot cards, qty presets) have no verified keyboard alternative.
+- **Skip-to-content link** — legacy has none; the new app adds one (standard visually-hidden-until-focused pattern).
+- **Reduced motion** — legacy has no `prefers-reduced-motion` handling for `pulse` / `fp-pulse-green` / `spin`; the new app must honour the preference (disable or freeze those animations when it is set).
+- **Muted-text contrast** — legacy `--text-muted` (`#858585`) on `--bg-main` (`#1e1e1e`) was never verified against WCAG; the new app must meet the contrast ratio (adjust the token value if needed).
+- **Keyboard-operable cards** — legacy slot cards and qty presets are interactive `div`s with `onclick` and no verified keyboard alternative; the new app must make them keyboard-operable (focusable + activatable, no visual change).
+
+**Documented, not required (not among the approved four):**
+
 - Emoji-only status art (🛒/🛵/✅/❌) is always paired with a text label in `STATUS_META`, but standalone emoji icons (🎁, 🔑, 🛡️) carry no `aria-label`/alt.
 
 ## Open questions
 
-- **OQ-1 — `payment.failed` cart wording conflict.** API-CONTRACTS L305 parenthetical says "the cart is already deleted, so the user re-adds", while the PRD (OQ-1 resolution) and this spec say the cart **persists** (it is not consumed on a failed payment). This spec follows the PRD: cart intact + order Cancelled in My Orders. **Needs user confirmation**; if the contract wording stands, S10/S11/U3.6 must change to "cart emptied, user re-adds".
-- **OQ-2 — Legacy copy bug preserved.** The user dashboard logout card reads "End your current admin session." (admin wording on the user page). Spec preserves it verbatim per the exact-copy principle. Fix it in the new app, or keep it 1:1?
-- **OQ-3 — No legacy 404/403/error design.** The new `not-found` and 403 pages (G1) have no legacy reference; this spec defines them as minimal token-consistent pages in the shared shell. Approve exact copy/layout.
-- **OQ-4 — Soft-delete visibility.** The task brief says "show/flag `deleted_at`" on admin order rows, but PRD OQ-4 (user-approved 2026-12-05) and ARCHITECTURE say the marked row is **excluded from every admin list, stream, and analytics view** and is the audit trail only. This spec follows the locked docs (no UI display). Confirm which is intended.
-- **OQ-5 — OTP digit count.** Legacy inputs: register/security OTP `maxlength=4`, cancel OTP `maxlength=6`; new OTPs are 6+ digits (API-CONTRACTS). New inputs must accept 6+ digits; legacy label copy is kept. Confirm no label changes are needed.
-- **OQ-6 — Accessibility gaps.** The gaps listed in Accessibility requirements (skip link, reduced motion, muted-text contrast, keyboard on `onclick` cards) exist in legacy. Confirm they stay out of scope (exact replica) or become new requirements.
-- **OQ-7 — `/presentation` content.** The page names legacy-only technology (C binaries, SHA-256, self-signed X.509, intranet `0.0.0.0`). Kept as-is per the brief. Confirm it stays unchanged in the new app.
-- **OQ-8 — Client-side PDF removed.** Legacy user receipts used html2pdf.js 0.10.1 (CDN); the new app serves server PDFs (ADR-0002) with an unchanged download button. Confirm the client PDF path is dropped entirely.
+All eight questions below were resolved by the user on 2026-12-06; none remain open.
+
+- **OQ-1 — `payment.failed` cart wording conflict.** API-CONTRACTS L305 parenthetical says "the cart is already deleted, so the user re-adds", while the PRD (OQ-1 resolution) and this spec say the cart **persists** (it is not consumed on a failed payment). This spec follows the PRD: cart intact + order Cancelled in My Orders. **Needs user confirmation**; if the contract wording stands, S10/S11/U3.6 must change to "cart emptied, user re-adds". **RESOLVED 2026-12-06 (user):** the cart is consumed only when checkout verify succeeds — a normal `payment.failed` (no order created yet) leaves the cart intact and the user retries; order-cancel + stock-restore applies only to the edge case where verify already succeeded. Clarification only — contract behaviour unchanged; the API-CONTRACTS clause was rewritten to state both subcases.
+- **OQ-2 — Legacy copy bug preserved.** The user dashboard logout card reads "End your current admin session." (admin wording on the user page). Spec preserves it verbatim per the exact-copy principle. Fix it in the new app, or keep it 1:1? **RESOLVED 2026-12-06 (user):** fix it — the card reads "End your current session."; user-approved deviation from legacy 1:1, recorded in S6.
+- **OQ-3 — No legacy 404/403/error design.** The new `not-found` and 403 pages (G1) have no legacy reference; this spec defines them as minimal token-consistent pages in the shared shell. Approve exact copy/layout. **RESOLVED 2026-12-06 (user):** approved as specified in this spec — no change.
+- **OQ-4 — Soft-delete visibility.** The task brief says "show/flag `deleted_at`" on admin order rows, but PRD OQ-4 (user-approved 2026-12-05) and ARCHITECTURE say the marked row is **excluded from every admin list, stream, and analytics view** and is the audit trail only. This spec follows the locked docs (no UI display). Confirm which is intended. **RESOLVED 2026-12-06 (user):** confirmed — soft-deleted orders have no UI display; the spec already follows the PRD.
+- **OQ-5 — OTP digit count.** Legacy inputs: register/security OTP `maxlength=4`, cancel OTP `maxlength=6`; new OTPs are 6+ digits (API-CONTRACTS). New inputs must accept 6+ digits; legacy label copy is kept. Confirm no label changes are needed. **RESOLVED 2026-12-06 (user):** confirmed — OTP inputs accept 6+ digits; no label changes.
+- **OQ-6 — Accessibility gaps.** The gaps listed in Accessibility requirements (skip link, reduced motion, muted-text contrast, keyboard on `onclick` cards) exist in legacy. Confirm they stay out of scope (exact replica) or become new requirements. **RESOLVED 2026-12-06 (user):** the four gaps become approved fixes to implement in the new app — no visual change, look/copy/flows stay 1:1 (recorded in Accessibility requirements).
+- **OQ-7 — `/presentation` content.** The page names legacy-only technology (C binaries, SHA-256, self-signed X.509, intranet `0.0.0.0`). Kept as-is per the brief. Confirm it stays unchanged in the new app. **RESOLVED 2026-12-06 (user):** keep the legacy page structure/layout; replace its content with the approved project summary paragraph verbatim (S2).
+- **OQ-8 — Client-side PDF removed.** Legacy user receipts used html2pdf.js 0.10.1 (CDN); the new app serves server PDFs (ADR-0002) with an unchanged download button. Confirm the client PDF path is dropped entirely. **RESOLVED 2026-12-06 (user):** confirmed — client-side html2pdf.js is dropped entirely; server-side pdfkit only (ADR-0002).

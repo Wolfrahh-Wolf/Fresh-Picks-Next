@@ -302,7 +302,9 @@ Pending-checkout state: one Redis key per user, 15-min TTL, carrying `{slot, raz
 - Success response: `200` `{"status":"ok","message":"Event acknowledged"}` for every handled **and** unknown event (Razorpay retries on non-2xx; idempotency makes replays safe — legacy also ack'd unknown events, webhook_routes.py:90).
 - Errors: `400` invalid signature / malformed JSON / `Missing payment ID`; `500` unexpected internal error (Razorpay retries).
 - `payment.succeeded`: look up `orders` by `razorpay_payment_id`. If found: confirm consistency (amount within 1 paise of `total_amount * 100`; mismatch → warn only). If not found (verify was never processed — F5): reconstruct the checkout from the pending-checkout Redis key via `payment.entity.order_id` and run the same order-creation transaction as `POST /api/checkout/verify` (idempotent either way). Pending state already gone (expired) → log and ack; no order is invented.
-- `payment.failed`: if an order for the payment is still `Order Placed` → set `Cancelled` and restore stock from its `order_items` (FR-021 semantics; the cart is already deleted, so the user re-adds — OQ-1: the cart persists only because it was not consumed on a failed payment).
+- `payment.failed` — the cart is consumed **only** when checkout verify succeeds (cart rows are deleted inside the verify order-creation transaction above), so two subcases apply (OQ-1, resolved 2026-12-06 — clarification only, no behaviour change):
+  - **Normal case — no order created yet** (verify failed or was never processed): nothing to cancel or restore; the cart is **intact** and the user retries checkout.
+  - **Edge case — verify already succeeded** (order created, cart consumed) and this webhook arrives: if the order is still `Order Placed` → set `Cancelled` and restore stock from its `order_items` (FR-021 semantics); the cart was already deleted, so there is no cart to restore — the user re-adds the items.
 - Compatibility notes: signature scheme confirmed against Razorpay official docs (context7 unavailable in this environment — see report). Replay-safe on event/payment id.
 
 ## Orders (user)
