@@ -1,0 +1,18 @@
+/* Custom dark theme override — served as standalone CSS (no CDN) */
+/* Ported 1:1 from legacy dark-theme.css :root values */
+
+:root {
+  --bg-primary: #1e1e1e;
+  --bg-surface: #252526;
+  --bg-elevated: #2d2d30;
+  --accent: #007acc;
+  --accent-hover: #1e97e8;
+  --accent-light: #5bb8ff;
+  --text-primary: #ffffff;
+  --text-bright: #ffffff;
+  --text-muted: #858585;
+  --border-color: #3e3e42;
+  --success: #28a745;
+  --danger: #f44747;
+  --warning: #cca700;
+}

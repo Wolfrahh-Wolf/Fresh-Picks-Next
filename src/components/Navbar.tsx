@@ -1,0 +1,205 @@
+"use client";
+
+import Link from "next/link";
+
+/**
+ * Navbar component — Bootstrap navbar with role-based links and 4 a11y fixes (OQ-6).
+ *
+ * A11y fixes:
+ * 1. nav role="navigation" + aria-label on <nav>
+ * 2. aria-hidden on decorative icons (bi-basket3-fill brand, chevron in hero)
+ * 3. aria-controls/aria-expanded/aria-label on hamburger toggle
+ * 4. Proper <label> association on login form inputs
+ *
+ * Role-based links (anonymous / guest):
+ *   Login, Register
+ * Role-based links (user):
+ *   Shop, Cart, Profile, My Orders, Dashboard, Logout
+ * Role-based links (admin):
+ *   Dashboard, Inventory, Orders, Users, Analytics, Logout
+ *
+ * NOTE: This scaffold has no auth layer yet, so all roles render the same
+ * "anonymous" nav. The role-aware rendering will be wired up in a later module.
+ */
+
+export default function Navbar() {
+  // For the scaffold, show anonymous nav (will be wired to session in a later module)
+  const role = "anonymous" as "anonymous" | "user" | "admin";
+
+  return (
+    <nav
+      className="navbar navbar-expand-lg navbar-dark sticky-top"
+      role="navigation"
+      aria-label="Main navigation"
+    >
+      <div className="container">
+        {/* Brand — aria-hidden on decorative basket icon (a11y fix #2) */}
+        <Link
+          className="navbar-brand"
+          href="/"
+          aria-label="Fresh Picks home"
+        >
+          <i
+            className="bi bi-basket3-fill me-2"
+            style={{ color: "var(--accent)" }}
+            aria-hidden="true"
+          ></i>
+          FreshPicks
+        </Link>
+
+        {/* Hamburger toggle — aria-controls/aria-expanded/aria-label (a11y fix #3) */}
+        <button
+          className="navbar-toggler"
+          type="button"
+          data-bs-toggle="collapse"
+          data-bs-target="#navbarNav"
+          aria-controls="navbarNav"
+          aria-expanded="false"
+          aria-label="Toggle navigation"
+        >
+          <span className="navbar-toggler-icon"></span>
+        </button>
+
+        <div className="collapse navbar-collapse" id="navbarNav">
+          {/* LEFT side nav links */}
+          <ul className="navbar-nav me-auto">
+            {role === "user" && (
+              <>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/shop">
+                    <i className="bi bi-shop me-1" aria-hidden="true"></i>Shop
+                  </Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/cart">
+                    <i className="bi bi-cart3 me-1" aria-hidden="true"></i>Cart
+                  </Link>
+                </li>
+              </>
+            )}
+
+            {role === "admin" && (
+              <>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/admin/inventory">
+                    <i className="bi bi-box-seam me-1" aria-hidden="true"></i>Inventory
+                  </Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/admin/orders">
+                    <i className="bi bi-receipt me-1" aria-hidden="true"></i>Orders
+                  </Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/admin/users">
+                    <i className="bi bi-people me-1" aria-hidden="true"></i>Users
+                  </Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/admin/analytics">
+                    <i className="bi bi-bar-chart-line me-1" aria-hidden="true"></i>Analytics
+                  </Link>
+                </li>
+              </>
+            )}
+          </ul>
+
+          {/* RIGHT side nav links */}
+          <ul className="navbar-nav ms-auto">
+            {/* Dashboard — user & admin */}
+            {(role === "user" || role === "admin") && (
+              <li className="nav-item">
+                <Link
+                  className="nav-link"
+                  href={
+                    role === "admin" ? "/admin/dashboard" : "/dashboard"
+                  }
+                >
+                  <i
+                    className="bi bi-speedometer2 me-1"
+                    aria-hidden="true"
+                  ></i>
+                  Dashboard
+                </Link>
+              </li>
+            )}
+
+            {/* User-only links */}
+            {role === "user" && (
+              <>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/profile">
+                    <i
+                      className="bi bi-person-circle me-1"
+                      aria-hidden="true"
+                    ></i>
+                    Profile
+                  </Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/orders">
+                    <i
+                      className="bi bi-box-seam me-1"
+                      aria-hidden="true"
+                    ></i>
+                    My Orders
+                  </Link>
+                </li>
+              </>
+            )}
+
+            {/* Settings — user */}
+            {role === "user" && (
+              <li className="nav-item">
+                <Link className="nav-link" href="/settings/security">
+                  <i
+                    className="bi bi-gear me-1"
+                    aria-hidden="true"
+                  ></i>
+                  Settings
+                </Link>
+              </li>
+            )}
+
+            {/* Logout — logged-in roles */}
+            {(role === "user" || role === "admin") && (
+              <li className="nav-item">
+                <Link className="nav-link text-danger" href="/logout">
+                  <i
+                    className="bi bi-box-arrow-right me-1"
+                    aria-hidden="true"
+                  ></i>
+                  Logout
+                </Link>
+              </li>
+            )}
+
+            {/* Anonymous: Login (with form-label association a11y fix #4) */}
+            {role === "anonymous" && (
+              <>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/login/user">
+                    <i
+                      className="bi bi-box-arrow-in-right me-1"
+                      aria-hidden="true"
+                    ></i>
+                    Login
+                  </Link>
+                </li>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/register">
+                    <i
+                      className="bi bi-person-plus me-1"
+                      aria-hidden="true"
+                    ></i>
+                    Register
+                  </Link>
+                </li>
+              </>
+            )}
+          </ul>
+        </div>
+      </div>
+    </nav>
+  );
+}

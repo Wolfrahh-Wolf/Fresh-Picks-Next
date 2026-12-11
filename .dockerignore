@@ -1,0 +1,12 @@
+node_modules/
+.next/
+.env
+.env.*
+!.env.example
+legacy-fresh-picks/
+coverage/
+.git/
+logs/
+instance/
+.DS_Store
+Thumbs.db
