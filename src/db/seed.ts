@@ -108,7 +108,7 @@ async function run(): Promise<void> {
     // ─── Products (48) ───
     console.log("Seeding 48 products...");
     const productValues = PRODUCTS.map(p =>
-      `('${p.id}', '${p.category}', '${p.name}', ${p.stockG}, ${p.price}, ${p.tag ? `'${p.tag}'` : 'NULL'}, 3)`
+      `('${p.id}', '${p.category}', '${p.name}', ${p.stockG}, ${p.price}, ${p.tag ? `'${p.tag}'` : 'NULL'}, 1)`
     ).join(",\n      ");
     await client`INSERT INTO products (veg_id, category, name, stock_g, price_per_1000g, tag, validity_days) VALUES
       ${productValues}`;

@@ -15,6 +15,7 @@ function timeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 export async function GET() {
   let dbStatus: "ok" | "error" = "error";
   let redisStatus: "ok" | "error" = "error";
+  const timestamp = new Date().toISOString();
 
   // Liveness: process is running (always true since we're here)
   // Readiness: check Postgres
@@ -32,12 +33,17 @@ export async function GET() {
     redisStatus = "error";
   }
 
+  const body = {
+    status: dbStatus === "ok" && redisStatus === "ok" ? "ok" : "error",
+    timestamp,
+    version: "1.0.0",
+    database: dbStatus,
+    redis: redisStatus,
+  };
+
   if (dbStatus === "error" || redisStatus === "error") {
-    return NextResponse.json(
-      { status: "DOWN", db: dbStatus, redis: redisStatus },
-      { status: 503 },
-    );
+    return NextResponse.json(body, { status: 503 });
   }
 
-  return NextResponse.json({ status: "UP", db: "ok", redis: "ok" });
+  return NextResponse.json(body);
 }

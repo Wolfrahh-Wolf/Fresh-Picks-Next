@@ -180,6 +180,7 @@ export const cartItems = pgTable(
     }),
     userItemUq: unique("uq_cart_user_item").on(table.userId, table.itemId),
     qtyCheck: check("qty_g_positive", sql`${table.qtyG} > 0`),
+    userIdx: index("ix_cart_items_user_id").on(table.userId),
   }),
 );
 
