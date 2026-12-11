@@ -16,15 +16,15 @@ export default function RootLayout({
   return (
     <html lang="en">
       <head>
-        {/* Bootstrap 5.3.2 CSS */}
+        {/* Bootstrap 5.3.2 CSS (served locally per DESIGN.md rule 5: no CDN) */}
         <link
           rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css"
+          href="/css/bootstrap.min.css"
         />
-        {/* Bootstrap Icons 1.11.3 */}
+        {/* Bootstrap Icons 1.11.3 (served locally per DESIGN.md rule 5: no CDN) */}
         <link
           rel="stylesheet"
-          href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          href="/css/bootstrap-icons.min.css"
         />
         {/* Custom dark theme */}
         <link rel="stylesheet" href="/css/dark-theme.css" />
@@ -61,9 +61,9 @@ export default function RootLayout({
             </p>
           </div>
         </footer>
-        {/* Bootstrap 5 JS Bundle */}
+        {/* Bootstrap 5 JS Bundle (served locally per DESIGN.md rule 5: no CDN) */}
         <script
-          src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"
+          src="/js/bootstrap.bundle.min.js"
           defer
         ></script>
       </body>
