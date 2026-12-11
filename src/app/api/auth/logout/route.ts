@@ -10,23 +10,12 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { parseSession, clearSessionCookie } from "@/lib/session";
+import { clearSessionCookie } from "@/lib/session";
 
 export async function POST(req: NextRequest) {
   try {
-    const rawCookie = req.cookies.get("fp_session")?.value;
-
-    if (!rawCookie) {
-      return NextResponse.json(
-        { status: "ERROR", message: "Not logged in" },
-        { status: 401 }
-      );
-    }
-
-    // Parse and verify session (for audit — we always clear the cookie anyway)
-    const parsed = parseSession(rawCookie);
-
-    // Always clear the cookie
+    // Always clear the session cookie regardless of cookie presence.
+    // (Spec: "any authenticated session" → always-clear behavior)
     const response = NextResponse.json(
       { status: "SUCCESS", redirect: "/" },
       { status: 200 }
@@ -36,7 +25,7 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (err) {
-    console.error("Logout error:", err);
+    console.error("Logout error:", err instanceof Error ? err.message : String(err));
     return NextResponse.json(
       { status: "ERROR", message: "Internal server error" },
       { status: 500 }

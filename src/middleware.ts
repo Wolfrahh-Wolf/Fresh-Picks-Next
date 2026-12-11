@@ -18,6 +18,20 @@ import { getSessionFromRequest } from "@/lib/session";
 export function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
+  // ── CSRF Origin/Referer check on mutating requests ──────────────────────
+  // SECURITY.md § CSRF — validate Origin on POST/PATCH/DELETE.
+  // Same-origin requests may omit Origin; block only when present but disallowed.
+  if (["POST", "PATCH", "DELETE"].includes(req.method ?? "")) {
+    const origin = req.headers.get("origin") || "";
+    const allowedOrigins = [process.env.APP_URL || "http://localhost:3000"];
+    if (origin && !allowedOrigins.includes(origin)) {
+      return NextResponse.json(
+        { status: "ERROR", message: "Forbidden: invalid origin" },
+        { status: 403 }
+      );
+    }
+  }
+
   // ── Public paths — no session required ─────────────────────────────────
   const publicPaths = [
     "/api/auth/login",

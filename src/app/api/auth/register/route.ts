@@ -150,7 +150,7 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (err) {
-    console.error("Register error:", err);
+    console.error("Register error:", err instanceof Error ? err.message : String(err));
     return NextResponse.json(
       { status: "ERROR", message: "Internal server error" },
       { status: 500 }

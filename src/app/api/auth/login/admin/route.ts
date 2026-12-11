@@ -11,31 +11,27 @@ import { verifyPassword } from "@/lib/auth";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "node:crypto";
 
-const loginAttempts = new Map<string, number>();
+// In-memory rate limiter — development stub only.
+// TODO: Replace with Redis-backed rate limiter (M4 mailer/rate limiting)
+const loginAttempts = new Map<string, { count: number; resetAt: number }>();
 
-async function checkRateLimit(key: string): Promise<boolean> {
+function checkRateLimit(key: string): { allowed: boolean; retryAfter: number } {
   const now = Date.now();
-  const windowMs = 15 * 60 * 1000;
+  const windowMs = 15 * 60 * 1000; // 15 minutes
   const maxAttempts = 5;
 
-  const existing = loginAttempts.get(key);
-  if (!existing) {
-    loginAttempts.set(key, now);
-    return true;
+  const entry = loginAttempts.get(key);
+  if (!entry || now > entry.resetAt) {
+    loginAttempts.set(key, { count: 1, resetAt: now + windowMs });
+    return { allowed: true, retryAfter: 0 };
   }
 
-  if (now - (existing as number) > windowMs) {
-    loginAttempts.set(key, now);
-    return true;
+  entry.count++;
+  if (entry.count > maxAttempts) {
+    return { allowed: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
   }
 
-  const count = existing as number;
-  if (count >= maxAttempts) {
-    return false;
-  }
-
-  loginAttempts.set(key, count + 1);
-  return true;
+  return { allowed: true, retryAfter: 0 };
 }
 
 export async function POST(req: NextRequest) {
@@ -54,14 +50,18 @@ export async function POST(req: NextRequest) {
 
     const ip = req.headers.get("x-forwarded-for") ?? "unknown";
     const rateKey = `login:admin:${username}:${ip}`;
-    if (!(await checkRateLimit(rateKey))) {
-      return NextResponse.json(
+    const rateResult = checkRateLimit(rateKey);
+    if (!rateResult.allowed) {
+      const response = NextResponse.json(
         {
           status: "ERROR",
-          message: "Too many login attempts. Try again in 15 minutes.",
+          message: "Too many login attempts. Try again later.",
+          retry_after: rateResult.retryAfter,
         },
         { status: 429 }
       );
+      response.headers.set("Retry-After", String(rateResult.retryAfter));
+      return response;
     }
 
     const rows = await pool`SELECT admin_id, password, session_version FROM admins WHERE username = ${username}`;
@@ -94,11 +94,12 @@ export async function POST(req: NextRequest) {
     const expiresAt = getOtpExpiry();
 
     const clientToken = crypto.randomUUID().slice(0, 48);
-    const fullKey = `${clientToken}:login:admin:${admin_id}`;
+    const flowKey = `login:admin:${admin_id}`;
+    const fullKey = `${clientToken}:${flowKey}`;
 
     await pool`
       INSERT INTO otp_verifications (client_token, flow_key, full_key, otp_hash, otp_salt, recipient, purpose, expires_at, attempts)
-      VALUES (${clientToken}, 'login:admin', ${fullKey}, ${otpHash}, ${salt}, '', 'login', ${expiresAt}, 0)
+      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, '', 'login', ${expiresAt}, 0)
       ON CONFLICT (full_key) DO UPDATE
         SET otp_hash = EXCLUDED.otp_hash,
             otp_salt = EXCLUDED.otp_salt,
@@ -118,7 +119,7 @@ export async function POST(req: NextRequest) {
       { status: 200 }
     );
   } catch (err) {
-    console.error("Login admin error:", err);
+    console.error("Login admin error:", err instanceof Error ? err.message : String(err));
     return NextResponse.json(
       { status: "ERROR", message: "Internal server error" },
       { status: 500 }

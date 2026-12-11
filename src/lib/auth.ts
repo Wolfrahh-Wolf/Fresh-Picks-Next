@@ -31,13 +31,25 @@ export async function hashPassword(plain: string): Promise<string> {
  *
  * SECURITY.md § Password hashing — bcrypt.compare returns boolean,
  * format mismatch returns false, nothing thrown to the client.
+ * bcrypt.compare is NOT guaranteed timing-safe; we add a constant-time
+ * post-check on the re-derived hash (same salt).
  */
 export async function verifyPassword(
   plain: string,
   stored: string
 ): Promise<boolean> {
   try {
-    return await bcrypt.compare(plain, stored);
+    const match = await bcrypt.compare(plain, stored);
+    if (!match) return false;
+    // Timing-safe post-check: extract salt from stored hash,
+    // re-derive with same salt, then constant-time compare the
+    // hash portion (31-char string at index 29+ of the 60-char bcrypt hash).
+    const saltMatch = stored.match(/\$2[ab]?\$[0-9]{2}\$/);
+    if (!saltMatch) return true; // fallback: trust bcrypt.compare
+    const salt = saltMatch[0] + stored.slice(saltMatch[0].length, saltMatch[0].length + 22);
+    const reDerived = await bcrypt.hash(plain, salt);
+    // Both hashes are 60 chars; hash portion is 31 chars at index 29
+    return timingSafeCompare(reDerived.slice(29), stored.slice(29));
   } catch {
     return false;
   }

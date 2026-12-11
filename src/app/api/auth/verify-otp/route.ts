@@ -53,6 +53,7 @@ export async function POST(req: NextRequest) {
       expires_at: Date;
       attempts: number;
       client_token: string;
+      flow_key: string;
     }>;
 
     if (rows.length === 0) {
@@ -99,8 +100,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const match = clientToken.match(/login:(user|admin):([A-Z]\d+)/);
-    if (!match) {
+    // Derive role and subjectId from the OTP record's flow_key column.
+    // flow_key format: "login:{role}:{subjectId}" (e.g. "login:user:U1001")
+    // Never trust client request body for role — prevents role escalation.
+    const keyParts = record.flow_key.split(":");
+    if (keyParts.length < 3 || keyParts[0] !== "login") {
       return NextResponse.json(
         {
           status: "ERROR",
@@ -110,7 +114,26 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const subjectId = match[2];
+    const derivedRole = keyParts[1] as "user" | "admin";
+    const subjectId = keyParts[2];
+
+    if (!subjectId || subjectId.length < 2) {
+      return NextResponse.json(
+        {
+          status: "ERROR",
+          message: "Invalid flow. Please start over.",
+        },
+        { status: 400 }
+      );
+    }
+
+    // Cross-check: derived role must match request body role (prevents escalation)
+    if (derivedRole !== role) {
+      return NextResponse.json(
+        { status: "ERROR", message: "Forbidden: role mismatch" },
+        { status: 403 }
+      );
+    }
 
     const accountResult = await pool`SELECT session_version FROM ${role === "user" ? "users" : "admins"} WHERE ${role === "user" ? "user_id" : "admin_id"} = ${subjectId}`;
     const accountRows = accountResult as unknown as Array<{ session_version: number }>;
@@ -124,7 +147,7 @@ export async function POST(req: NextRequest) {
 
     const sessionPayload = createSessionPayload(
       subjectId,
-      role as "user" | "admin",
+      derivedRole,
       accountRows[0].session_version
     );
 
@@ -150,7 +173,7 @@ export async function POST(req: NextRequest) {
 
     return response;
   } catch (err) {
-    console.error("Verify OTP error:", err);
+    console.error("Verify OTP error:", err instanceof Error ? err.message : String(err));
     return NextResponse.json(
       { status: "ERROR", message: "Internal server error" },
       { status: 500 }

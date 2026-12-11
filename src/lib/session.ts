@@ -36,6 +36,10 @@ const SESSION_COOKIE_NAME = "fp_session";
 const HMAC_ALGORITHM = "sha256";
 const DEFAULT_TTL_HOURS = 4;
 
+// Cookie security: Secure flag is only set in production.
+// Breaks localhost HTTP dev otherwise.
+const IS_SECURE = process.env.NODE_ENV === "production";
+
 function getHmacSecret(): string {
   const secret = process.env.SESSION_HMAC_SECRET;
   if (!secret || secret.length < 32) {
@@ -147,14 +151,14 @@ export function createSessionCookie(payload: SessionPayload): string {
   const secret = getHmacSecret();
   const signed = sign(payload, secret);
   const expires = payload.exp;
-  return `${SESSION_COOKIE_NAME}=${signed}; Path=/; HttpOnly; Secure; SameSite=Lax; Expires=${new Date(expires).toUTCString()}`;
+  return `${SESSION_COOKIE_NAME}=${signed}; Path=/; HttpOnly; Secure=${IS_SECURE}; SameSite=Lax; Expires=${new Date(expires).toUTCString()}`;
 }
 
 /**
  * Clear the session cookie (logout).
  */
 export function clearSessionCookie(): string {
-  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
+  return `${SESSION_COOKIE_NAME}=; Path=/; HttpOnly; Secure=${IS_SECURE}; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
 }
 
 /**
