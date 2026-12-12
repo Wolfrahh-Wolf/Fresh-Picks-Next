@@ -59,13 +59,14 @@ Rules:
 
 ### Dockerfile (multi-stage)
 
-- Three stages, all on the pinned base `node:24.23.0-alpine` (TECH-STACK): **deps → build → runner** (ARCHITECTURE: multi-stage, non-root runtime).
-  1. `deps`: `npm ci` against the lockfile (pinned versions, including bcrypt 6.0.0).
-  2. `build`: `next build` with `output: "standalone"`.
-  3. `runner`: copies the standalone bundle + `public/` + `.next/static`; runs as a **non-root** user.
+- Two stages, all on the standard `node:24-alpine` image (TECH-STACK): **builder → runner** (ARCHITECTURE: multi-stage, non-root runtime).
+  1. `builder`: `npm ci --ignore-scripts` against the lockfile, then `next build` with `output: "standalone"`.
+  2. `runner`: copies the standalone bundle + `public/` + `.next/static`; runs as a **non-root** user (`nextjs`).
 - **No secrets are baked into the image** — all secrets are runtime env only (`env_file` / host env); no `.env` ever enters a layer.
-- **bcrypt build implication:** bcrypt 6.0.0 is a NAPI native addon with prebuilt binaries in its tarball (`prebuilds/`, libc-tagged — `prebuilds/linux-x64/` contains both `bcrypt.glibc.node` and `bcrypt.musl.node`, verified 2026-12-06). `node-gyp-build` selects the musl prebuild on `node:24.23.0-alpine` → **no compile toolchain needed in the Docker build**. If a target ever lacks a prebuild, install falls back to compiling (needs `python3`, `make`, `g++` in the deps stage) — not expected for the pinned base.
+- **bcrypt build implication:** bcrypt 6.0.0 is a NAPI native addon with prebuilt binaries in its tarball (`prebuilds/`, libc-tagged — `prebuilds/linux-x64/` contains both `bcrypt.glibc.node` and `bcrypt.musl.node`). `node-gyp-build` selects the musl prebuild on `node:24-alpine` → **no compile toolchain needed in the Docker build**. If a target ever lacks a prebuild, install falls back to compiling (needs `python3`, `make`, `g++` in the deps stage) — not expected for the locked base image.
 - `legacy-fresh-picks/` is excluded via `.dockerignore` — never in the image, never in tests.
+- **Build command:** `docker build -t fp:<short-sha> .`
+- **Run command:** `docker run -p 3000:3000 --env-file .env fp:<short-sha>`
 
 ### Compose (reference: dev, and prod baseline)
 
