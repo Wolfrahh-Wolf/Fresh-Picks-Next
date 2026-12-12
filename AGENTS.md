@@ -127,4 +127,4 @@ Ask the user (stating action, target, risk, rollback) before: deploying, publish
 
 - Never read, print, log, or commit secrets (use `.env.example` for names). One writer per file at a time. Never weaken, skip, or delete tests.
 - Never commit to `main` or protected branches; create a dedicated branch per task via `git` CLI, make small logical commits, and use capitalized type + description (e.g. `Feat(scope): Capitalized Description`).
-- Commit format: `Type(scope): Title Case Description` — e.g. `Fix(ci): Pin Node.js to 20 LTS for ESLint Compatibility`.
+- Commit format: `Type(scope): Title Case Description` — e.g. `Fix(ci): Pin Node.js to 20 LTS for ESLint Compatibility`. Title Case: capitalize major words (nouns, verbs, adjectives, adverbs, pronouns); lowercase short prepositions (to, for, in, on, at), articles (a, an, the), and coordinating conjunctions (and, but, or) unless first/last word; preserve brand/tech names (Node.js, LTS, ESLint, npm, GitHub).
