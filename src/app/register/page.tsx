@@ -2,6 +2,7 @@
 
 import { useState, FormEvent } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 
 /**
  * Registration page — full form up front, then OTP verification modal.
@@ -248,9 +249,9 @@ export default function RegisterPage() {
           <div className="text-center mt-3">
             <span style={{ color: "#858585", fontSize: "0.875rem" }}>
               Already have an account?{" "}
-              <a href="/login/user" style={{ color: "#007acc", fontSize: "0.875rem" }}>
+              <Link href="/login/user" style={{ color: "#007acc", fontSize: "0.875rem" }}>
                 Login
-              </a>
+              </Link>
             </span>
           </div>
         </div>

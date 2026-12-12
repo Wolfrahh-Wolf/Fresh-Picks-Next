@@ -2,9 +2,9 @@
  * Rate Limiting Service — Redis-backed windowed counters.
  *
  * Wrappers:
- *   - loginRateLimit(username, ip, role) — 5 attempts per 15 min
+ *   - loginRateLimit(role, username) — 5 attempts per 15 min
  *   - otpSendRateLimit(email, purpose) — 3 per hour per email
- *   - otpVerifyRateLimit(flowKey) — 5 per flow (attempt counter in DB, not Redis)
+ *   - otpVerifyRateLimit() — no-op, enforcement via DB attempts counter
  *   - passwordResetRateLimit(email) — 3 per hour per email
  *
  * Redis down → fail closed: return { allowed: false, retryAfter: 300 } (5 min).
@@ -83,8 +83,7 @@ async function resetRateLimit(key: string): Promise<void> {
  */
 export async function loginRateLimit(
   role: string,
-  username: string,
-  _ip: string
+  username: string
 ): Promise<RateLimitResult> {
   return checkWindowCounter(
     `login:${role}:${username}`,
@@ -108,7 +107,7 @@ export async function otpSendRateLimit(email: string, purpose: string): Promise<
  * OTP verify rate limit: 5 per flow (handled in DB via attempts column).
  * This wrapper exists for consistency; the actual enforcement is in the verify-otp route.
  */
-export function otpVerifyRateLimit(_flowKey: string): RateLimitResult {
+export function otpVerifyRateLimit(): RateLimitResult {
   // OTP verification is rate-limited per-flow via the attempts column in the DB.
   // This wrapper always allows; the route checks the DB counter.
   return { allowed: true, retryAfter: 0 };

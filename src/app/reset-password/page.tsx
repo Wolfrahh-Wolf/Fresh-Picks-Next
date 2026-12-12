@@ -2,6 +2,7 @@
 
 import { useState, FormEvent, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import Link from "next/link";
 
 /**
  * Password reset page — two-step flow:
@@ -214,9 +215,9 @@ function ResetPasswordContent() {
           )}
 
           <div className="text-center mt-3">
-            <a href="/login/user" style={{ color: "#007acc", fontSize: "0.875rem" }}>
+            <Link href="/login/user" style={{ color: "#007acc", fontSize: "0.875rem" }}>
               Back to Login
-            </a>
+            </Link>
           </div>
         </div>
       </div>

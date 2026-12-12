@@ -24,7 +24,6 @@ export default function SecurityPage() {
   const [newPassword, setNewPassword] = useState("");
   const [confirmNewPassword, setConfirmNewPassword] = useState("");
   const [otp, setOtp] = useState("");
-  const [otpClientToken, setOtpClientToken] = useState("");
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");

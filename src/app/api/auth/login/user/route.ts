@@ -58,14 +58,12 @@ export async function POST(req: NextRequest) {
     // We use a dummy hash for unknown users to keep timing consistent.
     let foundUserId: string | null = null;
     let foundEmail = "";
-    let foundVersion = 0;
     let storedHash = "$2b$12$LZm3g3m1F25Yy2Q7k8g4W.XW0Q8Lq3X7Z5R9J4K6M8N0P2Q4S6Udummy";
 
     if (typedRows.length > 0) {
       const row = typedRows[0];
       foundUserId = row.user_id;
       foundEmail = row.email;
-      foundVersion = row.session_version;
       storedHash = row.password;
     }
 

@@ -33,7 +33,6 @@ export async function POST(req: NextRequest) {
     const body = (await req.json()) as Record<string, unknown>;
     const otp = body.otp as string;
     const role = body.role as string;
-    const purpose = body.purpose as string;
 
     if (!otp) {
       return NextResponse.json(

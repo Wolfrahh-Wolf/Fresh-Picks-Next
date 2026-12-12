@@ -13,7 +13,6 @@ import { useRouter } from "next/navigation";
  * Bootstrap 5.3.2 classes.
  */
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 function useResolvedParams<T>(paramsPromise: Promise<T>): T | null {
   const [resolved, setResolved] = useState<T | null>(null);
   useEffect(() => {

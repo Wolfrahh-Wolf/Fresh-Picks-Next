@@ -93,7 +93,6 @@ export async function PATCH(req: NextRequest) {
     // Construct final query string
     const setClauseStr = setClauses.join(", ");
     const finalClause = `${setClauseStr}, session_version = session_version + 1`;
-    const paramIndex = values.length + 1;
 
     // Execute using raw SQL with pool.unsafe() or tagged template
     // Since column names are whitelisted, we can safely interpolate them

@@ -17,7 +17,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/session";
 import pool from "@/db";
 import { verifyPassword, hashPassword } from "@/lib/auth";
-import { verifyOtpCode, isOtpExpired, hasAttemptsExceeded } from "@/lib/otp";
+import { isOtpExpired, hasAttemptsExceeded } from "@/lib/otp";
 
 export async function PATCH(req: NextRequest) {
   try {
