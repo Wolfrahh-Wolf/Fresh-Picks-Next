@@ -5,28 +5,16 @@
  *
  * Per API-CONTRACTS.md:
  * - Public product list for the shop page (60 s cache)
+ * - Auth and permissions: none (public; anonymous or any role)
  * - Returns { status: "SUCCESS", products: Product[] }
- *
- * Auth boundary: session required (middleware gate + re-check here).
- * Returns 401 without a valid session.
  */
 
-import { NextRequest, NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import pool from "@/db";
-import { getSessionFromRequest } from "@/lib/session";
 
 export const runtime = "nodejs";
 
-export async function GET(req: NextRequest) {
-  // ── Session check (outside try/catch — clean 401 on failure) ───────────
-  const sessionResult = getSessionFromRequest(req);
-  if (!sessionResult || !sessionResult.valid) {
-    return NextResponse.json(
-      { status: "ERROR", message: "Not logged in" },
-      { status: 401 }
-    );
-  }
-
+export async function GET() {
   try {
     // Fetch all products (schema has no "valid" column — return everything)
     const rows = await pool`
