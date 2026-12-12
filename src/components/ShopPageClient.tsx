@@ -495,7 +495,7 @@ export default function ShopPageClient({
                             : `${p.stock_g} g`;
                           const pricePer50 = ((p.price_per_1000g / 1000) * 50).toFixed(2);
                           const tagColor = TAG_COLORS[p.tag || ""] || "var(--accent)";
-                          const imgSrc = `/product_images/${p.veg_id}.jpg`;
+                          const imgSrc = `/product_images/${p.veg_id}.jpeg`;
 
                           // Default qty pre-selected (500g) — set in component-level useEffect
 
