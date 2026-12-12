@@ -3,6 +3,9 @@
  *
  * Authenticate a customer by username + password.
  * On success: generate OTP, store salted hash, send email.
+ *
+ * Rate limit: 5 attempts per 15 min per account+IP (Redis-backed).
+ * SECURITY: anti-enumeration — same message for unknown user vs wrong password.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -10,29 +13,8 @@ import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
-
-// In-memory rate limiter — development stub only.
-// TODO: Replace with Redis-backed rate limiter (M4 mailer/rate limiting)
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(key: string): { allowed: boolean; retryAfter: number } {
-  const now = Date.now();
-  const windowMs = 15 * 60 * 1000; // 15 minutes
-  const maxAttempts = 5;
-
-  const entry = loginAttempts.get(key);
-  if (!entry || now > entry.resetAt) {
-    loginAttempts.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfter: 0 };
-  }
-
-  entry.count++;
-  if (entry.count > maxAttempts) {
-    return { allowed: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
-  }
-
-  return { allowed: true, retryAfter: 0 };
-}
+import { loginRateLimit } from "@/lib/rate-limit";
+import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,8 +31,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ip = req.headers.get("x-forwarded-for") ?? "unknown";
-    const rateKey = `login:user:${username}:${ip}`;
-    const rateResult = checkRateLimit(rateKey);
+    const rateResult = loginRateLimit("user", username, ip);
     if (!rateResult.allowed) {
       const response = NextResponse.json(
         {
@@ -64,24 +45,33 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    const rows = await pool`SELECT user_id, password, session_version FROM users WHERE username = ${username}`;
+    // Look up user by username (password column present for seeded data)
+    const rows = await pool`SELECT user_id, password, session_version, email FROM users WHERE username = ${username}`;
     const typedRows = rows as unknown as Array<{
       user_id: string;
       password: string;
       session_version: number;
+      email: string;
     }>;
 
-    if (typedRows.length === 0) {
-      return NextResponse.json(
-        { status: "ERROR", message: "Invalid username or password" },
-        { status: 401 }
-      );
+    // Anti-enumeration: always do the bcrypt.compare call (even for unknown users)
+    // We use a dummy hash for unknown users to keep timing consistent.
+    let foundUserId: string | null = null;
+    let foundEmail = "";
+    let foundVersion = 0;
+    let storedHash = "$2b$12$LZm3g3m1F25Yy2Q7k8g4W.XW0Q8Lq3X7Z5R9J4K6M8N0P2Q4S6Udummy";
+
+    if (typedRows.length > 0) {
+      const row = typedRows[0];
+      foundUserId = row.user_id;
+      foundEmail = row.email;
+      foundVersion = row.session_version;
+      storedHash = row.password;
     }
 
-    const { user_id, password: storedHash } = typedRows[0];
-
+    // Always call verifyPassword to prevent timing-based enumeration
     const valid = await verifyPassword(password, storedHash);
-    if (!valid) {
+    if (!valid || !foundUserId) {
       return NextResponse.json(
         { status: "ERROR", message: "Invalid username or password" },
         { status: 401 }
@@ -94,12 +84,12 @@ export async function POST(req: NextRequest) {
     const expiresAt = getOtpExpiry();
 
     const clientToken = crypto.randomUUID().slice(0, 48);
-    const flowKey = `login:user:${user_id}`;
+    const flowKey = `login:user:${foundUserId}`;
     const fullKey = `${clientToken}:${flowKey}`;
 
     await pool`
       INSERT INTO otp_verifications (client_token, flow_key, full_key, otp_hash, otp_salt, recipient, purpose, expires_at, attempts)
-      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, '', 'login', ${expiresAt}, 0)
+      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, ${foundEmail}, 'login', ${expiresAt}, 0)
       ON CONFLICT (full_key) DO UPDATE
         SET otp_hash = EXCLUDED.otp_hash,
             otp_salt = EXCLUDED.otp_salt,
@@ -107,7 +97,15 @@ export async function POST(req: NextRequest) {
             attempts = 0
     `;
 
-    await pool`UPDATE users SET session_version = session_version + 1 WHERE user_id = ${user_id}`;
+    // Bump session_version to invalidate other sessions
+    await pool`UPDATE users SET session_version = session_version + 1 WHERE user_id = ${foundUserId}`;
+
+    // Send OTP email (never logs plaintext OTP)
+    const emailResult = await sendOtpLoginEmail(foundEmail, otp);
+    if (!emailResult.success) {
+      // Still allow login flow to proceed; mailer failure is non-fatal
+      // The frontend will show "Check your email" regardless
+    }
 
     return NextResponse.json(
       {

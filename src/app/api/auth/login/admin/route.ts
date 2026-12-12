@@ -3,6 +3,9 @@
  *
  * Authenticate an admin by username + password.
  * On success: generate OTP, store salted hash, send email.
+ *
+ * Rate limit: 5 attempts per 15 min per account+IP (Redis-backed).
+ * SECURITY: anti-enumeration — same message for unknown user vs wrong password.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -10,29 +13,8 @@ import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
-
-// In-memory rate limiter — development stub only.
-// TODO: Replace with Redis-backed rate limiter (M4 mailer/rate limiting)
-const loginAttempts = new Map<string, { count: number; resetAt: number }>();
-
-function checkRateLimit(key: string): { allowed: boolean; retryAfter: number } {
-  const now = Date.now();
-  const windowMs = 15 * 60 * 1000; // 15 minutes
-  const maxAttempts = 5;
-
-  const entry = loginAttempts.get(key);
-  if (!entry || now > entry.resetAt) {
-    loginAttempts.set(key, { count: 1, resetAt: now + windowMs });
-    return { allowed: true, retryAfter: 0 };
-  }
-
-  entry.count++;
-  if (entry.count > maxAttempts) {
-    return { allowed: false, retryAfter: Math.ceil((entry.resetAt - now) / 1000) };
-  }
-
-  return { allowed: true, retryAfter: 0 };
-}
+import { loginRateLimit } from "@/lib/rate-limit";
+import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
 
 export async function POST(req: NextRequest) {
   try {
@@ -49,8 +31,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ip = req.headers.get("x-forwarded-for") ?? "unknown";
-    const rateKey = `login:admin:${username}:${ip}`;
-    const rateResult = checkRateLimit(rateKey);
+    const rateResult = loginRateLimit("admin", username, ip);
     if (!rateResult.allowed) {
       const response = NextResponse.json(
         {
@@ -64,24 +45,30 @@ export async function POST(req: NextRequest) {
       return response;
     }
 
-    const rows = await pool`SELECT admin_id, password, session_version FROM admins WHERE username = ${username}`;
+    // Look up admin by username
+    const rows = await pool`SELECT admin_id, password, session_version, email FROM admins WHERE username = ${username}`;
     const typedRows = rows as unknown as Array<{
       admin_id: string;
       password: string;
       session_version: number;
+      email: string;
     }>;
 
-    if (typedRows.length === 0) {
-      return NextResponse.json(
-        { status: "ERROR", message: "Invalid username or password" },
-        { status: 401 }
-      );
+    // Anti-enumeration: always do the bcrypt.compare call
+    let foundAdminId: string | null = null;
+    let foundEmail = "";
+    let storedHash = "$2b$12$LZm3g3m1F25Yy2Q7k8g4W.XW0Q8Lq3X7Z5R9J4K6M8N0P2Q4S6Udummy";
+
+    if (typedRows.length > 0) {
+      const row = typedRows[0];
+      foundAdminId = row.admin_id;
+      foundEmail = row.email;
+      storedHash = row.password;
     }
 
-    const { admin_id, password: storedHash } = typedRows[0];
-
+    // Always call verifyPassword to prevent timing-based enumeration
     const valid = await verifyPassword(password, storedHash);
-    if (!valid) {
+    if (!valid || !foundAdminId) {
       return NextResponse.json(
         { status: "ERROR", message: "Invalid username or password" },
         { status: 401 }
@@ -94,12 +81,12 @@ export async function POST(req: NextRequest) {
     const expiresAt = getOtpExpiry();
 
     const clientToken = crypto.randomUUID().slice(0, 48);
-    const flowKey = `login:admin:${admin_id}`;
+    const flowKey = `login:admin:${foundAdminId}`;
     const fullKey = `${clientToken}:${flowKey}`;
 
     await pool`
       INSERT INTO otp_verifications (client_token, flow_key, full_key, otp_hash, otp_salt, recipient, purpose, expires_at, attempts)
-      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, '', 'login', ${expiresAt}, 0)
+      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, ${foundEmail}, 'login', ${expiresAt}, 0)
       ON CONFLICT (full_key) DO UPDATE
         SET otp_hash = EXCLUDED.otp_hash,
             otp_salt = EXCLUDED.otp_salt,
@@ -107,7 +94,11 @@ export async function POST(req: NextRequest) {
             attempts = 0
     `;
 
-    await pool`UPDATE admins SET session_version = session_version + 1 WHERE admin_id = ${admin_id}`;
+    // Bump session_version
+    await pool`UPDATE admins SET session_version = session_version + 1 WHERE admin_id = ${foundAdminId}`;
+
+    // Send OTP email (never logs plaintext OTP)
+    await sendOtpLoginEmail(foundEmail, otp);
 
     return NextResponse.json(
       {
