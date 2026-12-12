@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, FormEvent } from "react";
+import { useState, FormEvent, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
 /**
@@ -12,7 +12,7 @@ import { useRouter, useSearchParams } from "next/navigation";
  * Bootstrap 5.3.2 classes.
  */
 
-export default function ResetPasswordPage() {
+function ResetPasswordContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
 
@@ -24,12 +24,6 @@ export default function ResetPasswordPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [loading, setLoading] = useState(false);
-
-  // If token and email are in URL, jump to step 2
-  if (searchParams.get("token") && searchParams.get("email")) {
-    // Use useEffect in a real app, but for initial render state we check here
-    // The router will have already loaded this page
-  }
 
   const handleRequest = async (e: FormEvent) => {
     e.preventDefault();
@@ -227,5 +221,19 @@ export default function ResetPasswordPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function ResetPasswordPage() {
+  return (
+    <Suspense fallback={
+      <div className="d-flex align-items-center justify-content-center min-vh-100" style={{ backgroundColor: "#1E1E1E" }}>
+        <div className="spinner-border text-primary" role="status" style={{ color: "#007acc" }}>
+          <span className="visually-hidden">Loading...</span>
+        </div>
+      </div>
+    }>
+      <ResetPasswordContent />
+    </Suspense>
   );
 }

@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { getSessionFromRequest } from "@/lib/session";
+import { decodeSessionCookie } from "@/lib/session-edge";
 
 /**
  * Navbar component — Bootstrap navbar with role-based links.
  *
  * Server component that reads session cookie to determine role.
+ * Uses edge-compatible session decoder (no crypto dependency).
  *
  * Role-based links (anonymous / guest):
  *   Login, Register
@@ -20,20 +21,16 @@ import { getSessionFromRequest } from "@/lib/session";
  */
 
 export default async function Navbar() {
-  // Read session cookie via server component
+  // Read session cookie via server component (edge-compatible)
   let role: "anonymous" | "user" | "admin" = "anonymous";
 
   try {
     const { cookies } = await import("next/headers");
     const cookieStore = await cookies();
     const sessionCookie = cookieStore.get("fp_session")?.value;
-    if (sessionCookie) {
-      // Re-implement session parsing for server component
-      const { parseSession } = await import("@/lib/session");
-      const parsed = parseSession(sessionCookie);
-      if (parsed?.valid && parsed.payload) {
-        role = parsed.payload.role;
-      }
+    const decoded = decodeSessionCookie(sessionCookie);
+    if (decoded) {
+      role = decoded.role;
     }
   } catch {
     // Session parsing failed — default to anonymous
