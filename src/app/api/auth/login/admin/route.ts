@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
-import crypto from "node:crypto";
+import crypto from "crypto";
 
 // In-memory rate limiter — development stub only.
 // TODO: Replace with Redis-backed rate limiter (M4 mailer/rate limiting)
