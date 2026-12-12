@@ -106,7 +106,7 @@ export async function PATCH(
   try {
     const result = await pool`
       UPDATE products
-      SET ${setSql}, updated_at = CURRENT_TIMESTAMP
+      SET ${setSql}
       WHERE veg_id = ${veg_id}
       RETURNING veg_id, category, name, stock_g, price_per_1000g, tag, validity_days
     `;
