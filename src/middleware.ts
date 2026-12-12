@@ -7,9 +7,6 @@
  * - Full authorization is re-checked in services — this never makes authz decisions
  * - Unauthenticated → redirect to /login
  * - Non-admin on /admin/* → redirect to dashboard (will get 403 from service layer)
- *
- * SECURITY.md § Authorization & Access Control → Page-level gate:
- * - All 12 protected page routes are server-gated
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -20,7 +17,6 @@ export function middleware(req: NextRequest) {
 
   // ── CSRF Origin/Referer check on mutating requests ──────────────────────
   // SECURITY.md § CSRF — validate Origin on POST/PATCH/DELETE.
-  // Same-origin requests may omit Origin; block only when present but disallowed.
   if (["POST", "PATCH", "DELETE"].includes(req.method ?? "")) {
     const origin = req.headers.get("origin") || "";
     const allowedOrigins = [process.env.APP_URL || "http://localhost:3000"];
@@ -37,10 +33,12 @@ export function middleware(req: NextRequest) {
     "/api/auth/login",
     "/api/auth/register",
     "/api/auth/verify-otp",
+    "/api/auth/logout",
+    "/api/auth/password-reset",
     "/api/health",
+    "/api/mailer",
   ];
 
-  // Skip auth for public API paths
   if (publicPaths.some((p) => path.startsWith(p))) {
     return NextResponse.next();
   }
@@ -54,6 +52,9 @@ export function middleware(req: NextRequest) {
     "/shop",
     "/cart",
     "/orders",
+    "/api/users/me",
+    "/api/users/me/patch",
+    "/api/users/me/password",
     "/api/users",
     "/api/orders",
     "/api/cart",
@@ -74,7 +75,6 @@ export function middleware(req: NextRequest) {
       return NextResponse.redirect(new URL("/login/admin", req.nextUrl));
     }
 
-    // Role guard: /admin/* requires admin role
     if (sessionResult.payload?.role !== "admin") {
       return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
     }
@@ -88,7 +88,6 @@ export const config = {
   matcher: [
     /*
      * Match all request paths except for the ones starting with:
-     * - api (API routes except auth which we handle)
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
