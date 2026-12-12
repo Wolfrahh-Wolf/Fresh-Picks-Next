@@ -38,6 +38,8 @@ export function middleware(req: NextRequest) {
     "/api/auth/register",
     "/api/auth/verify-otp",
     "/api/health",
+    "/api/mailer",
+    "/product_images",
   ];
 
   // Skip auth for public API paths
@@ -55,6 +57,9 @@ export function middleware(req: NextRequest) {
     "/cart",
     "/orders",
     "/api/users",
+    "/api/users/me",
+    "/api/users/me/patch",
+    "/api/users/me/password",
     "/api/orders",
     "/api/cart",
     "/api/checkout",
@@ -93,6 +98,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.png$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(png|jpeg|jpg|gif|webp)$).*)",
   ],
 };
