@@ -6,22 +6,22 @@ Fresh Picks is being migrated from **Flask** to **Next.js (App Router) + TypeScr
 
 ## Status
 
-- Migration is **in progress** — the new app scaffold is in place (M1 done). The repo holds project docs, agent setup, imported static assets, the legacy reference, and the new app source.
-- The module-by-module migration plan is **approved** (see [docs/TASKS.md](docs/TASKS.md) and `.agents/tasks/m1-scaffold.md` for completed work).
+- Migration is **in progress** — modules M1–M5 code complete. The repo holds project docs, agent setup, imported static assets, the legacy reference, and the new app source.
+- The module-by-module migration plan is **approved** (see [docs/TASKS.md](docs/TASKS.md) for completed work).
 - The legacy Flask app lives in `legacy-fresh-picks/` as a **read-only behaviour reference**: it is untracked (gitignored), never modified, and not part of the new app or its Docker image.
 
 ## Stack
 
 Locked, registry-verified versions live in [docs/TECH-STACK.md](docs/TECH-STACK.md). Summary:
 
-- **Framework:** Next.js 15.5.29 (App Router) + React 19.3.0 + TypeScript 6.0.3 on Node.js 24 (24.23.0)
+- **Framework:** Next.js 16.5.1 (App Router) + React 19.3.0 + TypeScript 6.0.3 on Node.js 24 (24.23.0)
 - **Database:** PostgreSQL 16 (`postgres:16.16-alpine`) with Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 on postgres.js 4.2.0
 - **Cache + pub/sub:** Redis 7 (`redis:7.4-alpine`) via ioredis 6.1.1
 - **Payments:** Razorpay 2.9.8
 - **Mail:** Resend 6.41.0 + nodemailer 10.6.3 (provider chosen by env var)
 - **PDF receipts:** pdfkit 0.21.0
 - **UI:** Bootstrap 5.3.2
-- **Testing & lint:** vitest 5.1.2 (unit + integration) + Playwright 1.65.2 (E2E); eslint 9.39.5
+- **Testing & lint:** vitest 5.2.0-beta.2 (unit + integration) + Playwright 1.65.2 (E2E); eslint 9.39.5
 
 ## Quickstart
 
@@ -31,9 +31,9 @@ Once the app is built, a clean clone plus a filled `.env` is all that is needed:
 2. Clone the repository.
 3. Copy `.env.example` to `.env` and fill in the values — the example file lists variable **names only, never values**.
 4. `docker compose up` — starts the app + PostgreSQL + Redis, runs migrations, seeds the database, and runs automated health checks.
-5. Open the app at `http://localhost:3000` and the admin portal at `http://localhost:3000/admin/dashboard` (URLs are placeholders until the app exists).
+5. Open the app at `http://localhost:3000` and the admin portal at `http://localhost:3000/admin/dashboard`.
 
-Until the migration is complete, nothing in the new app can be run.
+M5 (auth) is complete; the app supports OTP-based login/logout, registration, password reset, and profile management.
 
 ## Repo layout
 
