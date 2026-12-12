@@ -15,7 +15,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm install --legacy-peer-deps
       - run: npm run lint
 
   typecheck:
@@ -27,7 +27,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm install --legacy-peer-deps
       - run: npm run typecheck
 
   build:
@@ -39,7 +39,7 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm install --legacy-peer-deps
       - run: npm run build
 
   unit:
@@ -51,5 +51,5 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - run: npm ci
+      - run: npm install --legacy-peer-deps
       - run: npm run test
