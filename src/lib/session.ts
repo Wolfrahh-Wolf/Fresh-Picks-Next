@@ -7,7 +7,7 @@
  * Cookie attributes: HttpOnly, Secure, SameSite=Lax, absolute expiry.
  */
 
-import crypto from "node:crypto";
+import crypto from "crypto";
 import type { NextRequest, NextResponse } from "next/server";
 
 // ── Types ──────────────────────────────────────────────────────────────────

@@ -8,7 +8,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
-import crypto from "node:crypto";
+import crypto from "crypto";
 
 function validateEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);

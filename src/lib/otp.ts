@@ -11,7 +11,7 @@
  * - Never stored plaintext, never logged
  */
 
-import crypto from "node:crypto";
+import crypto from "crypto";
 
 // ── Config ─────────────────────────────────────────────────────────────────
 
