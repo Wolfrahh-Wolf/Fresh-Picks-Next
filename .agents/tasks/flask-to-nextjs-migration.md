@@ -1,4 +1,4 @@
-# Flask → Next.js Full Migration (Fresh Picks)
+﻿# Flask → Next.js Full Migration (Fresh Picks)
 
 Status: in-progress
 Class: complex
@@ -299,6 +299,8 @@ Required: yes
 
 ## Next step
 User 2026-12-11: requested the implementation kickstart prompt — delivered at `.agents/tasks/kickstart-implementation.md` (repo file; commit + push delegated). On go-ahead (or when that prompt is pasted into a session): run its Phase 0 (baseline check + **first push to origin**), then execute M1–M16 strictly module-by-module per `## Plan` (M1 = `feat/scaffold`: Next 15.5.29 + TS 6.0.3 + vitest + eslint 9.39.5, CI, `/` + `/presentation` verbatim, OQ-6 a11y, `.env.example`, README dev-markings unmarked) — implementer → tester → reviewer + security-auditor per module, verified before the next, records synced after each.
+
+**Current status (2026-12-12):** M1-M6 completed on `feat/catalog` (merged to main via PR). Branch pushed and merged. Next: M7 (Cart) - `feat/cart`.
 
 ## Decisions and approvals
 - 2026-12-04: user approved full migration scope (plan approval completed 2026-12-07 — see below).
