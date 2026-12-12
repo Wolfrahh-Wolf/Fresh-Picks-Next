@@ -98,7 +98,6 @@ export async function PATCH(
   // ── Build dynamic UPDATE ──────────────────────────────────
 
   const columns = Object.keys(updates);
-  const values = Object.values(updates);
   const setClauses = columns.map(
     (col, i) => `"${col}" = $${i + 1}`,
   );
