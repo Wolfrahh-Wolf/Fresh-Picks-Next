@@ -28,7 +28,18 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { subject_id } = sessionResult.payload;
+    const { subject_id, session_version } = sessionResult.payload;
+
+    // Verify session hasn't been invalidated (e.g. password change on another device)
+    const sessionCheck = await pool`SELECT session_version FROM users WHERE user_id = ${subject_id}`;
+    const sessionRows = sessionCheck as unknown as Array<{ session_version: number }>;
+    if (sessionRows.length === 0 || sessionRows[0].session_version !== session_version) {
+      return NextResponse.json(
+        { status: "ERROR", message: "Session expired. Please log in again." },
+        { status: 401 }
+      );
+    }
+
     const body = (await req.json()) as Record<string, unknown>;
 
     const fullName = body.full_name as string | undefined;

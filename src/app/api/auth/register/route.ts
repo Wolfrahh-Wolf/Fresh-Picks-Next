@@ -87,6 +87,15 @@ export async function POST(req: NextRequest) {
 
     // Rate limit: 3 OTP sends per hour per email
     const rateResult = await otpSendRateLimit(email.toLowerCase(), "register");
+    if (rateResult.temporary) {
+      return NextResponse.json(
+        {
+          status: "ERROR",
+          message: "Service temporarily unavailable. Please try again later.",
+        },
+        { status: 503 }
+      );
+    }
     if (!rateResult.allowed) {
       return NextResponse.json(
         {

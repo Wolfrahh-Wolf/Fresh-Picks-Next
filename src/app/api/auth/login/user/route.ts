@@ -32,6 +32,15 @@ export async function POST(req: NextRequest) {
 
     const ip = req.headers.get("x-forwarded-for") ?? "unknown";
     const rateResult = await loginRateLimit("user", username, ip);
+    if (rateResult.temporary) {
+      return NextResponse.json(
+        {
+          status: "ERROR",
+          message: "Service temporarily unavailable. Please try again later.",
+        },
+        { status: 503 }
+      );
+    }
     if (!rateResult.allowed) {
       const response = NextResponse.json(
         {
@@ -58,7 +67,7 @@ export async function POST(req: NextRequest) {
     // We use a dummy hash for unknown users to keep timing consistent.
     let foundUserId: string | null = null;
     let foundEmail = "";
-    let storedHash = "$2b$12$LZm3g3m1F25Yy2Q7k8g4W.XW0Q8Lq3X7Z5R9J4K6M8N0P2Q4S6Udummy";
+    let storedHash = "$2b$12$WApznUPhDubN0oe0RgEgHuEkUBwqEDQfdd4LqvA.wVFMjfoQC6f3a";
 
     if (typedRows.length > 0) {
       const row = typedRows[0];

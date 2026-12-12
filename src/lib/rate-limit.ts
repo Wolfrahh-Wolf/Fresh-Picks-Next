@@ -18,6 +18,7 @@ import redis from "./redis";
 export interface RateLimitResult {
   allowed: boolean;
   retryAfter: number; // seconds until the window resets
+  temporary?: boolean; // true when Redis is down (caller should return 503)
 }
 
 // ── Core ───────────────────────────────────────────────────────────────────
@@ -58,8 +59,8 @@ async function checkWindowCounter(
 
     return { allowed: true, retryAfter: 0 };
   } catch {
-    // Redis down → fail closed
-    return { allowed: false, retryAfter: 300 };
+    // Redis down → fail closed with temporary flag
+    return { allowed: false, retryAfter: 300, temporary: true };
   }
 }
 
