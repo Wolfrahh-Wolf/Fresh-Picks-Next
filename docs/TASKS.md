@@ -9,10 +9,18 @@ Owner: coordinator. Module-wise index of work; details live in linked task files
 | M1 | Legacy inventory (routes, models, flows, integrations, defects) | complex | done | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-04 |
 | M2 | Onboarding docs (TECH-STACK → DEPLOYMENT, serial) | complex | in-progress | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-05 |
 | M3 | Migration plan: modules → submodules → tasks w/ acceptance criteria | complex | planned | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-05 |
-| M4 | User plan approval + legacy-drop decisions | complex | in-progress | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-05 |
+| M4 | User plan approval + legacy-drop decisions | complex | done | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-12 |
+| M5 | Auth (user + admin, OTP) — full flow, pages, rate-limiting, profile | complex | in-progress | .agents/tasks/module-5-auth.md | 2026-12-12 |
 
 ## Backlog
-- Migration implementation modules: TBD after M3 plan is approved (expected: foundation, DB/migrations, auth, catalog, cart, checkout+payments, orders/receipts, admin, realtime SSE, email, Docker/delivery, E2E, parity).
+- Migration implementation modules: M6 catalog, M7 cart, M8 checkout+payments+webhooks, M9 orders+cancel+receipts, M10 admin orders, M11 admin users, M12 admin analytics+cache, M13 realtime SSE, M14 Docker, M15 E2E, M16 parity+final docs.
+
+## Module: infrastructure
+
+| ID | Task | Class | Status | Task file | Updated |
+|---|---|---|---|---|---|
+| INFRA-001 | Fix deprecated dependencies and CI to deployment standards | complex | done | .agents/tasks/fix-deprecated-dependencies-ci.md | 2026-12-12 |
+| INFRA-002 | Upgrade Next.js 15.x → 16.x to fix postcss vulnerabilities | complex | done | .agents/tasks/upgrade-nextjs-to-16.md | 2026-12-12 |
 
 ## Follow-ups
 - Push to https://github.com/Wolfrahh-Wolf/Fresh-Picks-Next.git needs explicit user approval (no pushes so far).

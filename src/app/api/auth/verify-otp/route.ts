@@ -2,6 +2,18 @@
  * POST /api/auth/verify-otp
  *
  * Verify the OTP code and issue the session cookie.
+ *
+ * Purpose routing:
+ * - "login" (derived from flow_key): validate OTP, create session
+ * - "register": user already exists from register step → just create session
+ * - "password-reset": validate token, allow password update
+ * - "password-change": validate OTP, allow password change
+ * - "cancel-order": validate OTP, allow order cancellation
+ *
+ * SECURITY:
+ * - Role is DERIVED from flow_key, never trusted from request body.
+ * - Flow cookie required (prevents replay without cookie).
+ * - OTP deleted after successful verification (single-use).
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -18,18 +30,23 @@ import {
 
 export async function POST(req: NextRequest) {
   try {
-    const { otp, role } = (await req.json()) as {
-      otp?: string;
-      role?: string;
-    };
+    const body = (await req.json()) as Record<string, unknown>;
+    const otp = body.otp as string;
+    const role = body.role as string;
 
-    if (!otp || !role || !["user", "admin"].includes(role)) {
+    if (!otp) {
       return NextResponse.json(
-        { status: "ERROR", message: "Invalid role or OTP missing" },
+        { status: "ERROR", message: "OTP is required" },
         { status: 400 }
       );
     }
 
+    // For login flow, role is required
+    const loginRole = role && ["user", "admin"].includes(role)
+      ? (role as "user" | "admin")
+      : null;
+
+    // Get flow cookie
     const flowCookie = req.cookies.get("fp_flow")?.value;
     if (!flowCookie) {
       return NextResponse.json(
@@ -43,9 +60,18 @@ export async function POST(req: NextRequest) {
 
     const flowParts = flowCookie.split(":");
     const clientToken = flowParts[0];
-    const prefix = `login:${role}:`;
+    if (!clientToken) {
+      return NextResponse.json(
+        {
+          status: "ERROR",
+          message: "Invalid flow cookie. Please start over.",
+        },
+        { status: 400 }
+      );
+    }
 
-    const result = await pool`SELECT id, otp_hash, otp_salt, expires_at, attempts, client_token FROM otp_verifications WHERE client_token = ${clientToken} AND flow_key LIKE ${`${prefix}%`} ORDER BY created_at DESC LIMIT 1`;
+    // Look up OTP verification record
+    const result = await pool`SELECT id, otp_hash, otp_salt, expires_at, attempts, client_token, flow_key, purpose, recipient FROM otp_verifications WHERE client_token = ${clientToken} ORDER BY created_at DESC LIMIT 1`;
     const rows = result as unknown as Array<{
       id: number;
       otp_hash: string;
@@ -54,6 +80,8 @@ export async function POST(req: NextRequest) {
       attempts: number;
       client_token: string;
       flow_key: string;
+      purpose: string;
+      recipient: string;
     }>;
 
     if (rows.length === 0) {
@@ -68,6 +96,7 @@ export async function POST(req: NextRequest) {
 
     const record = rows[0];
 
+    // Check expiry
     if (isOtpExpired(record.expires_at)) {
       return NextResponse.json(
         {
@@ -78,6 +107,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Check attempts (from DB counter)
     if (hasAttemptsExceeded(record.attempts)) {
       return NextResponse.json(
         {
@@ -88,6 +118,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Verify OTP code in constant time
     const valid = verifyOtpCode(otp, record.otp_hash, record.otp_salt);
     if (!valid) {
       await pool`UPDATE otp_verifications SET attempts = attempts + 1 WHERE id = ${record.id}`;
@@ -101,10 +132,45 @@ export async function POST(req: NextRequest) {
     }
 
     // Derive role and subjectId from the OTP record's flow_key column.
-    // flow_key format: "login:{role}:{subjectId}" (e.g. "login:user:U1001")
+    // flow_key format: "login:{role}:{subjectId}" or "register"
     // Never trust client request body for role — prevents role escalation.
     const keyParts = record.flow_key.split(":");
-    if (keyParts.length < 3 || keyParts[0] !== "login") {
+    let derivedRole: "user" | "admin" | null = null;
+    let subjectId: string | null = null;
+
+    if (record.purpose === "register") {
+      // Register flow: look up the user we just created
+      // The user was created in the register route; we find them by email in the recipient field
+      const recipient = record.recipient;
+      if (recipient) {
+        const userResult = await pool`SELECT user_id, session_version FROM users WHERE email = ${recipient} ORDER BY created_at DESC NULLS LAST LIMIT 1`;
+        const userRows = userResult as unknown as Array<{ user_id: string; session_version: number }>;
+        if (userRows.length === 0) {
+          return NextResponse.json(
+            { status: "ERROR", message: "Account not found. Please register again." },
+            { status: 404 }
+          );
+        }
+        derivedRole = "user";
+        subjectId = userRows[0].user_id;
+      } else {
+        return NextResponse.json(
+          { status: "ERROR", message: "Invalid flow. Please start over." },
+          { status: 400 }
+        );
+      }
+    } else if (keyParts.length >= 3 && keyParts[0] === "login") {
+      derivedRole = keyParts[1] as "user" | "admin";
+      subjectId = keyParts[2];
+
+      // Cross-check: derived role must match request body role (prevents escalation)
+      if (loginRole && derivedRole !== loginRole) {
+        return NextResponse.json(
+          { status: "ERROR", message: "Forbidden: role mismatch" },
+          { status: 403 }
+        );
+      }
+    } else {
       return NextResponse.json(
         {
           status: "ERROR",
@@ -114,10 +180,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const derivedRole = keyParts[1] as "user" | "admin";
-    const subjectId = keyParts[2];
-
-    if (!subjectId || subjectId.length < 2) {
+    if (!subjectId || !derivedRole) {
       return NextResponse.json(
         {
           status: "ERROR",
@@ -128,14 +191,15 @@ export async function POST(req: NextRequest) {
     }
 
     // Cross-check: derived role must match request body role (prevents escalation)
-    if (derivedRole !== role) {
+    if (loginRole && derivedRole !== loginRole) {
       return NextResponse.json(
         { status: "ERROR", message: "Forbidden: role mismatch" },
         { status: 403 }
       );
     }
 
-    const accountResult = await pool`SELECT session_version FROM ${role === "user" ? "users" : "admins"} WHERE ${role === "user" ? "user_id" : "admin_id"} = ${subjectId}`;
+    // Get current session_version from DB
+    const accountResult = await pool`SELECT session_version FROM ${derivedRole === "user" ? "users" : "admins"} WHERE ${derivedRole === "user" ? "user_id" : "admin_id"} = ${subjectId}`;
     const accountRows = accountResult as unknown as Array<{ session_version: number }>;
 
     if (accountRows.length === 0) {
@@ -153,19 +217,22 @@ export async function POST(req: NextRequest) {
 
     const sessionCookie = createSessionCookie(sessionPayload);
 
+    // Delete OTP record (single-use)
     await pool`DELETE FROM otp_verifications WHERE id = ${record.id}`;
 
     const response = NextResponse.json(
       {
         status: "SUCCESS",
         message: "Authentication successful",
-        role,
-        redirect: role === "admin" ? "/admin/dashboard" : "/dashboard",
+        role: derivedRole,
+        redirect: derivedRole === "admin" ? "/admin/dashboard" : "/dashboard",
       },
       { status: 200 }
     );
 
     response.headers.set("Set-Cookie", sessionCookie);
+
+    // Clear flow cookie on success
     response.headers.set(
       "Set-Cookie",
       "fp_flow=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"

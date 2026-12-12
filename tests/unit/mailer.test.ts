@@ -25,6 +25,7 @@ function setEnv(env: Record<string, string>): void {
       key === "POSTGRES_PASSWORD" ||
       key === "REDIS_URL" ||
       key === "SESSION_HMAC_SECRET" ||
+      key === "SESSION_TTL_HOURS" ||
       key === "APP_URL" ||
       key === "FREEBIE_TRIGGER_AMOUNT"
     ) {
@@ -49,6 +50,7 @@ beforeEach(() => {
     POSTGRES_PASSWORD: "test",
     REDIS_URL: "redis://localhost:6379",
     SESSION_HMAC_SECRET: "a".repeat(64),
+    SESSION_TTL_HOURS: "4",
     APP_URL: "http://localhost:3000",
     FREEBIE_TRIGGER_AMOUNT: "500",
   });
@@ -69,6 +71,7 @@ describe("config validation", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
     });
@@ -89,6 +92,7 @@ describe("config validation", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "invalid-provider",
@@ -110,6 +114,7 @@ describe("config validation", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "smtp",
@@ -134,6 +139,7 @@ describe("config validation", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "resend",
@@ -154,6 +160,7 @@ describe("config validation", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "stub",
@@ -175,6 +182,7 @@ describe("config validation", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "smtp",
@@ -199,6 +207,7 @@ describe("config validation", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "resend",
@@ -221,6 +230,7 @@ describe("mailer config", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "smtp",
@@ -251,6 +261,7 @@ describe("mailer config", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "smtp",
@@ -277,6 +288,7 @@ describe("mailer config", () => {
       POSTGRES_PASSWORD: "test",
       REDIS_URL: "redis://localhost:6379",
       SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
       MAILER_PROVIDER: "resend",
