@@ -10,5 +10,5 @@ Owner: coordinator. Module-wise index of work; details live in linked task files
 | M2 | Onboarding docs (TECH-STACK → DEPLOYMENT, serial) | complex | done | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-07 |
 | M3 | Migration plan: modules → submodules → tasks w/ acceptance criteria | complex | done | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-07 |
 | M4 | User plan approval + legacy-drop decisions | complex | done | .agents/tasks/flask-to-nextjs-migration.md | 2026-12-07 |
+| M5 | Auth (user + admin, OTP) — full flow, pages, rate-limiting, profile | complex | done | .agents/tasks/module-5-auth.md | 2026-12-12 |
 | M6 | Catalog (shop, inventory, CacheService, image route) | complex | done | .agents/tasks/module-6-catalog.md | 2026-12-12 |
-
