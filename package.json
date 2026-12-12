@@ -43,9 +43,12 @@
     "@types/pdfkit": "0.13.9",
     "drizzle-kit": "0.31.11",
     "tsx": "4.19.3",
-    "vitest": "5.1.2",
+    "vitest": "5.2.0-beta.2",
     "@playwright/test": "1.65.2",
     "eslint": "9.39.5",
     "eslint-config-next": "15.5.29"
+  },
+  "overrides": {
+    "esbuild": "0.25.12"
   }
 }
