@@ -12,7 +12,7 @@ Owner: architect (bootstrapped on onboarding).
 | Language | TypeScript | 6.0.3 | planned (package.json) |
 | Type definitions | @types/react / @types/react-dom / @types/node | 19.3.3 / 19.3.0 / 24.19.4 | planned (package.json) |
 | Database | PostgreSQL (image `postgres:16.16-alpine`) | 16.16 | planned (compose) |
-| ORM + migrations | drizzle-orm + drizzle-kit | 0.45.4 / 0.31.11 | planned (package.json) |
+| ORM + migrations | drizzle-orm + drizzle-kit | 0.45.4 / 1.0.0-rc.6 | planned (package.json) |
 | DB driver | postgres (postgres.js) | 4.2.0 | planned (package.json) |
 | Cache + pub/sub | Redis (image `redis:7.4-alpine`) | 7.4 | planned (compose) |
 | Redis client | ioredis | 6.1.1 | planned (package.json) |
@@ -22,14 +22,14 @@ Owner: architect (bootstrapped on onboarding).
 | PDF receipts | pdfkit (embeds DejaVu TTF via fontkit) | 0.21.0 | planned (package.json) |
 | Styling | Bootstrap + bootstrap-icons | 5.3.2 / 1.11.3 | planned (package.json) |
 | Testing | vitest (unit + integration) + @playwright/test (E2E) | 5.2.0-beta.2 / 1.65.2 | planned (package.json) |
-| Lint | eslint + eslint-config-next | 9.39.5 / 16.5.1 | planned (package.json) |
+| Lint | eslint + eslint-config-next | 10.17.0 / 16.5.1 | planned (package.json) |
 | Container base | node (multi-stage build, non-root runtime) | node:24-alpine | planned (Dockerfile) |
 
 Notes:
 
 - **ORM choice: Drizzle** over Prisma 8 — TypeScript-first schema (no codegen skew), no native engine binary (simpler multi-stage non-root Docker image), SQL-like builder supports the transactional stock-check that fixes legacy defect N9, and the built-in migrator (`drizzle-orm/migrator` + `__drizzle_migrations`) maps 1:1 off the legacy Alembic migration history. Prisma 8 (pure TS) was compared but is mid-major-transition; Drizzle is the simpler, more stable fit. Formal ADR to be recorded in the `docs/ARCHITECTURE.md` step.
-- **eslint pinned to 9.39.5** (latest 9.x) because `eslint-config-next@16.5.1` peer-declares `eslint ^9.0.0`; ESLint 10.x is not permitted by the Next 16 config.
-- **Next.js upgraded to 16.5.1 (was 15.5.29) per ADR 0006 to resolve postcss vulnerabilities. 'next@16.5.1' engines: '>=20.9.0' — Node 24.23.0 satisfies this.
+- **eslint pinned to 10.17.0** (latest 10.x); eslint-config-next@16.5.1 peer-declares `eslint ^9.0.0 || ^10.0.0`; flat config uses eslint-config-next/core-web-vitals spread with @eslint/js.
+- **Next.js upgraded to 16.5.1 (was 15.5.29) per ADR 0006 to resolve postcss vulnerabilities. Next.js 16.5.1 engines: >=20.9.0 — Node 24.23.0 satisfies this.
 - **ioredis 6.x uses RESP3 by default.** If a command must keep legacy RESP2 reply shapes (`hgetall`, `zrange WITHSCORES`, `xrange`, `keys`, `type`), construct the client with `protocol: 2`.
 - **TypeScript pinned to 6.0.3** — the latest stable of the approved 6.x line (user-approved 2026-12-05, OQ-6; choice delegated to the coordinator). Registry check 2026-12-05: the npm `latest` dist-tag is 7.0.2 (7.x is out of scope); 6.0.3 is the highest published non-prerelease 6.x (6.0.4 and 6.1.0 do not exist on the registry).
 - **Node 24 is the active LTS line** (Node 22 entered maintenance mode in Dec 2026). Pinned to 24.23.0 (user-approved 2026-12-05, OQ-6; choice delegated to the coordinator): the deployment is Dockerized, so the pinned `node:24-alpine` base image is what matters, not host-platform support; Render and Railway both fully support Docker images. 24.23.0 is the latest v24.x per nodejs.org (2026-12-05) and the alpine tag is verified on Docker Hub.
