@@ -2,7 +2,7 @@
  * Rate Limiting Service — Redis-backed windowed counters.
  *
  * Wrappers:
- *   - loginRateLimit(role, username) — 5 attempts per 15 min
+ *   - loginRateLimit(role, username, ip?) — 5 attempts per 15 min per account+IP
  *   - otpSendRateLimit(email, purpose) — 3 per hour per email
  *   - otpVerifyRateLimit() — no-op, enforcement via DB attempts counter
  *   - passwordResetRateLimit(email) — 3 per hour per email
@@ -83,10 +83,11 @@ async function resetRateLimit(key: string): Promise<void> {
  */
 export async function loginRateLimit(
   role: string,
-  username: string
+  username: string,
+  ip?: string
 ): Promise<RateLimitResult> {
   return checkWindowCounter(
-    `login:${role}:${username}`,
+    `login:${role}:${username}:${ip ?? "no-ip"}`,
     5,
     15 * 60 * 1000 // 15 minutes
   );
