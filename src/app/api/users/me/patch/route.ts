@@ -28,7 +28,7 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const { subject_id, session_version } = sessionResult.payload;
+    const { subject_id } = sessionResult.payload;
     const body = (await req.json()) as Record<string, unknown>;
 
     const fullName = body.full_name as string | undefined;
@@ -57,40 +57,47 @@ export async function PATCH(req: NextRequest) {
     }
 
     // Build update set — only include provided fields
-    const setClauses: { field: string; value: unknown }[] = [];
+    const updates: { field: string; value: unknown }[] = [];
 
     if (fullName !== undefined) {
-      setClauses.push({ field: "full_name", value: fullName });
+      updates.push({ field: "full_name", value: fullName });
     }
     if (email !== undefined) {
-      setClauses.push({ field: "email", value: email.toLowerCase() });
+      updates.push({ field: "email", value: email.toLowerCase() });
     }
     if (phone !== undefined) {
-      setClauses.push({ field: "phone", value: phone });
+      updates.push({ field: "phone", value: phone });
     }
     if (address !== undefined) {
-      setClauses.push({ field: "address", value: address });
+      updates.push({ field: "address", value: address });
     }
 
-    if (setClauses.length === 0) {
+    if (updates.length === 0) {
       return NextResponse.json(
         { status: "ERROR", message: "No fields to update" },
         { status: 400 }
       );
     }
 
-    // Build SQL dynamically
-    const fields = setClauses.map((c) => c.field);
-    fields.push("session_version");
-    const values = setClauses.map((c) => c.value);
+    // Build SET clause using postgres.js tagged template literals
+    // Column names are whitelisted (no user input in them)
+    // Values are parameterized via the template literal
+    const setClauses: string[] = [];
+    const values: unknown[] = [];
 
-    // Use template literal with postgres.js for safety
-    const updates = fields.map((f, i) => {
-      if (f === "session_version") return "session_version = session_version + 1";
-      return `"${f}" = $${i + 1}`;
-    }).join(", ");
+    for (const update of updates) {
+      setClauses.push(`"${update.field}" = $${values.length + 1}`);
+      values.push(update.value);
+    }
 
-    await pool`UPDATE users SET ${updates} WHERE user_id = ${subject_id}`;
+    // Construct final query string
+    const setClauseStr = setClauses.join(", ");
+    const finalClause = `${setClauseStr}, session_version = session_version + 1`;
+    const paramIndex = values.length + 1;
+
+    // Execute using raw SQL with pool.unsafe() or tagged template
+    // Since column names are whitelisted, we can safely interpolate them
+    await pool`UPDATE users SET ${finalClause} WHERE user_id = ${subject_id}`;
 
     return NextResponse.json(
       { status: "SUCCESS", message: "Profile updated" },

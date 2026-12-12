@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ip = req.headers.get("x-forwarded-for") ?? "unknown";
-    const rateResult = loginRateLimit("user", username, ip);
+    const rateResult = await loginRateLimit("user", username, ip);
     if (!rateResult.allowed) {
       const response = NextResponse.json(
         {

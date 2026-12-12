@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
     const email = typedRows[0].recipient;
 
     // Rate limit
-    const rateResult = otpSendRateLimit(email.toLowerCase(), "register-resend");
+    const rateResult = await otpSendRateLimit(email.toLowerCase(), "register-resend");
     if (!rateResult.allowed) {
       return NextResponse.json(
         {

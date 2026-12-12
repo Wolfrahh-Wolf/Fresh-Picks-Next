@@ -86,7 +86,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Rate limit: 3 OTP sends per hour per email
-    const rateResult = otpSendRateLimit(email.toLowerCase(), "register");
+    const rateResult = await otpSendRateLimit(email.toLowerCase(), "register");
     if (!rateResult.allowed) {
       return NextResponse.json(
         {

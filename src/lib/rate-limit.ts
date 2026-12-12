@@ -73,6 +73,7 @@ async function resetRateLimit(key: string): Promise<void> {
   } catch {
     // If Redis is down, the resend itself will fail closed
   }
+  return;
 }
 
 // ── Wrapper APIs ───────────────────────────────────────────────────────────
@@ -80,11 +81,11 @@ async function resetRateLimit(key: string): Promise<void> {
 /**
  * Login rate limit: 5 attempts per 15 minutes per account+IP.
  */
-export function loginRateLimit(
+export async function loginRateLimit(
   role: string,
   username: string,
   _ip: string
-): RateLimitResult {
+): Promise<RateLimitResult> {
   return checkWindowCounter(
     `login:${role}:${username}`,
     5,
@@ -95,7 +96,7 @@ export function loginRateLimit(
 /**
  * OTP send rate limit: 3 per hour per email+purpose.
  */
-export function otpSendRateLimit(email: string, purpose: string): RateLimitResult {
+export async function otpSendRateLimit(email: string, purpose: string): Promise<RateLimitResult> {
   return checkWindowCounter(
     `otp-send:${purpose}:${email.toLowerCase()}`,
     3,
@@ -116,7 +117,7 @@ export function otpVerifyRateLimit(_flowKey: string): RateLimitResult {
 /**
  * Password reset rate limit: 3 per hour per email.
  */
-export function passwordResetRateLimit(email: string): RateLimitResult {
+export async function passwordResetRateLimit(email: string): Promise<RateLimitResult> {
   return checkWindowCounter(
     `reset:${email.toLowerCase()}`,
     3,

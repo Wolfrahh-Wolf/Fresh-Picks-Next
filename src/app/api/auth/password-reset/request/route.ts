@@ -29,7 +29,7 @@ export async function POST(req: NextRequest) {
     const normalizedEmail = email.toLowerCase().trim();
 
     // Rate limit: 3 per hour per email
-    const rateResult = passwordResetRateLimit(normalizedEmail);
+    const rateResult = await passwordResetRateLimit(normalizedEmail);
     if (!rateResult.allowed) {
       return NextResponse.json(
         {

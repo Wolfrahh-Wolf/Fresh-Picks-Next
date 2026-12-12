@@ -49,12 +49,8 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { password: _pw, ...profile } = typedRows[0];
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { password, ...cleanProfile } = profile;
-
     return NextResponse.json(
-      { status: "SUCCESS", data: cleanProfile },
+      { status: "SUCCESS", data: typedRows[0] },
       { status: 200 }
     );
   } catch (err) {

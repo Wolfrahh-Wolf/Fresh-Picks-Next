@@ -51,7 +51,7 @@ export async function POST(req: NextRequest) {
     const user = typedRows[0];
 
     // Rate limit
-    const rateResult = otpSendRateLimit(user.email, "password-change-resend");
+    const rateResult = await otpSendRateLimit(user.email, "password-change-resend");
     if (!rateResult.allowed) {
       return NextResponse.json(
         {

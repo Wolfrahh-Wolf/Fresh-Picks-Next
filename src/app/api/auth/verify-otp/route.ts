@@ -72,7 +72,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Look up OTP verification record
-    const result = await pool`SELECT id, otp_hash, otp_salt, expires_at, attempts, client_token, flow_key, purpose FROM otp_verifications WHERE client_token = ${clientToken} ORDER BY created_at DESC LIMIT 1`;
+    const result = await pool`SELECT id, otp_hash, otp_salt, expires_at, attempts, client_token, flow_key, purpose, recipient FROM otp_verifications WHERE client_token = ${clientToken} ORDER BY created_at DESC LIMIT 1`;
     const rows = result as unknown as Array<{
       id: number;
       otp_hash: string;
@@ -82,6 +82,7 @@ export async function POST(req: NextRequest) {
       client_token: string;
       flow_key: string;
       purpose: string;
+      recipient: string;
     }>;
 
     if (rows.length === 0) {
