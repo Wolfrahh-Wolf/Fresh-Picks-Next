@@ -17,6 +17,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { getSessionFromRequest } from "@/lib/session";
+import { cache } from "@/lib/cache";
 
 export const runtime = "nodejs";
 
@@ -119,6 +120,12 @@ export async function PATCH(
     }
 
     const row = result[0];
+
+    // ── Invalidate products cache ───────────────────────────
+
+    cache.invalidate("cat:products:*").catch((err) => {
+      console.error("CacheService INVALIDATE products:", err instanceof Error ? err.message : String(err));
+    });
 
     return NextResponse.json({
       status: "SUCCESS",

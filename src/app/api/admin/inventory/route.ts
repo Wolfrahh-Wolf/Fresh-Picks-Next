@@ -21,8 +21,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { getSessionFromRequest } from "@/lib/session";
+import { cache, CACHE_TTL } from "@/lib/cache";
 
 export const runtime = "nodejs";
+
+const CACHE_KEY_INVENTORY = "cat:inventory:admin";
 
 // ── Types ────────────────────────────────────────────────────
 
@@ -66,6 +69,25 @@ export async function GET(req: NextRequest) {
   // ── Fetch data ────────────────────────────────────────────
 
   try {
+    // ── Try cache first ─────────────────────────────────────
+
+    const cached = await cache.get<{
+      products: ProductRow[];
+      free_items: FreeItemRow[];
+    }>(CACHE_KEY_INVENTORY);
+    if (cached) {
+      const response = NextResponse.json({
+        status: "SUCCESS",
+        products: cached.products,
+        free_items: cached.free_items,
+      });
+      response.headers.set("Cache-Control", "public, max-age=60");
+      response.headers.set("X-Cache", "HIT");
+      return response;
+    }
+
+    // ── Cache miss — fetch from DB ──────────────────────────
+
     const [productsRows, freeItemsRows] = await Promise.all([
       pool`
         SELECT veg_id, category, name, stock_g, price_per_1000g, tag, validity_days
@@ -96,6 +118,12 @@ export async function GET(req: NextRequest) {
       free_qty_g: Number(r.free_qty_g),
     }));
 
+    // ── Write to cache (fire-and-forget) ───────────────────
+
+    cache.set(CACHE_KEY_INVENTORY, { products, free_items }, CACHE_TTL.inventory).catch((err) => {
+      console.error("CacheService SET inventory:", err instanceof Error ? err.message : String(err));
+    });
+
     const response = NextResponse.json({
       status: "SUCCESS",
       products,
@@ -103,6 +131,7 @@ export async function GET(req: NextRequest) {
     });
 
     response.headers.set("Cache-Control", "public, max-age=60");
+    response.headers.set("X-Cache", "MISS");
 
     return response;
   } catch (err) {

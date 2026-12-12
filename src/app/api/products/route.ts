@@ -11,12 +11,29 @@
 
 import { NextResponse } from "next/server";
 import pool from "@/db";
+import { cache, CACHE_TTL } from "@/lib/cache";
 
 export const runtime = "nodejs";
 
+const CACHE_KEY_PRODUCTS = "cat:products:public";
+
 export async function GET() {
   try {
-    // Fetch all products (schema has no "valid" column — return everything)
+    // ── Try cache first ─────────────────────────────────────
+
+    const cached = await cache.get<{ products: unknown[] }>(CACHE_KEY_PRODUCTS);
+    if (cached) {
+      const response = NextResponse.json({
+        status: "SUCCESS",
+        products: cached.products,
+      });
+      response.headers.set("Cache-Control", "public, max-age=60");
+      response.headers.set("X-Cache", "HIT");
+      return response;
+    }
+
+    // ── Cache miss — fetch from DB ──────────────────────────
+
     const rows = await pool`
       SELECT
         veg_id,
@@ -41,6 +58,12 @@ export async function GET() {
       validity_days: Number(row.validity_days),
     }));
 
+    // ── Write to cache (fire-and-forget) ───────────────────
+
+    cache.set(CACHE_KEY_PRODUCTS, { products }, CACHE_TTL.products).catch((err) => {
+      console.error("CacheService SET products:", err instanceof Error ? err.message : String(err));
+    });
+
     const response = NextResponse.json({
       status: "SUCCESS",
       products,
@@ -48,6 +71,7 @@ export async function GET() {
 
     // 60 s cache per API-CONTRACTS.md (catalog caching N22)
     response.headers.set("Cache-Control", "public, max-age=60");
+    response.headers.set("X-Cache", "MISS");
 
     return response;
   } catch (err) {
