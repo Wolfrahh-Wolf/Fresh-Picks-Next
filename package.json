@@ -41,11 +41,11 @@
     "@types/bcrypt": "5.0.2",
     "@types/nodemailer": "6.4.17",
     "@types/pdfkit": "0.13.9",
-    "drizzle-kit": "0.31.11",
+    "drizzle-kit": "1.0.0-rc.6",
     "tsx": "4.19.3",
     "vitest": "5.2.0-beta.2",
     "@playwright/test": "1.65.2",
-    "eslint": "9.39.5",
+    "eslint": "10.17.0",
     "eslint-config-next": "16.5.1"
   },
   "overrides": {
