@@ -127,3 +127,4 @@ Ask the user (stating action, target, risk, rollback) before: deploying, publish
 
 - Never read, print, log, or commit secrets (use `.env.example` for names). One writer per file at a time. Never weaken, skip, or delete tests.
 - Never commit to `main` or protected branches; create a dedicated branch per task via `git` CLI, make small logical commits, and use capitalized type + description (e.g. `Feat(scope): Capitalized Description`).
+- Commit format: `Type(scope): Title Case Description` — e.g. `Fix(ci): Pin Node.js to 20 LTS for ESLint Compatibility`.
