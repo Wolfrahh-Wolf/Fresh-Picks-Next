@@ -1,6 +1,13 @@
-import nextJsPlugin from "@next/eslint-plugin-next";
+/**
+ * ESLint configuration for Fresh Picks.
+ *
+ * Uses eslint-config-next (bundled TypeScript ESLint, Next.js rules,
+ * core-web-vitals rules, and the TypeScript parser) — this is the
+ * standard Next.js ESLint setup.
+ */
 
-/** @type {import("eslint").Linter.FlatConfig[]} */
+import nextConfig from "eslint-config-next";
+
 export default [
   {
     ignores: [
@@ -12,13 +19,5 @@ export default [
       "docs/",
     ],
   },
-  {
-    plugins: {
-      "@next/next": nextJsPlugin,
-    },
-    rules: {
-      ...nextJsPlugin.configs.recommended.rules,
-      ...nextJsPlugin.configs["core-web-vitals"].rules,
-    },
-  },
+  ...nextConfig,
 ];
