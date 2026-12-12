@@ -12,7 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { clearSessionCookie } from "@/lib/session";
 
-export async function POST(req: NextRequest) {
+export async function POST(_req: NextRequest) { // eslint-disable-line @typescript-eslint/no-unused-vars
   try {
     // Always clear the session cookie regardless of cookie presence.
     // (Spec: "any authenticated session" → always-clear behavior)

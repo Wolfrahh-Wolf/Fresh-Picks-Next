@@ -53,7 +53,6 @@ async function download({ url, dest }) {
     );
   }
 
-  const contentType = response.headers.get("content-type") || "application/octet-stream";
   const body = response.body;
 
   if (!body) {

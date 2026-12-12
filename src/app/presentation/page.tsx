@@ -1,3 +1,5 @@
+import Link from "next/link";
+
 /**
  * S2 — Presentation page.
  * Exact approved content per DESIGN.md S2 (OQ-7 resolution):
@@ -27,9 +29,9 @@ export default function PresentationPage() {
           Your neighbourhood grocery store, now online.<br />
           Fresh produce, fast delivery.
         </p>
-        <a href="/" className="btn btn-primary btn-lg px-5 py-3">
+        <Link href="/" className="btn btn-primary btn-lg px-5 py-3">
           <i className="bi bi-rocket-takeoff me-2"></i>Get Started
-        </a>
+        </Link>
       </div>
 
       {/* ── Approved Content ── */}

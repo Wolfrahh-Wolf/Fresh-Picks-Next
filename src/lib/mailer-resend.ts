@@ -6,7 +6,6 @@
  */
 
 import { Resend } from "resend";
-import type { MailerConfig } from "./config";
 import type { SendEmailOptions, SendEmailResult } from "./mailer";
 
 let resendClient: Resend | null = null;

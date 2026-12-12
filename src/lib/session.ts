@@ -65,10 +65,6 @@ function ttlMs(): number {
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-function padHex(h: string, len: number): string {
-  return h.padStart(len, "0");
-}
-
 /**
  * Sign payload → `${base64url(payload)}.${hmac-signature}`
  * Payload is JSON → base64url-encoded.

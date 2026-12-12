@@ -17,16 +17,19 @@ export default function RootLayout({
     <html lang="en">
       <head>
         {/* Bootstrap 5.3.2 CSS (served locally per DESIGN.md rule 5: no CDN) */}
+        {/* eslint-disable-next-line @next/next/no-css-tags */}
         <link
           rel="stylesheet"
           href="/css/bootstrap.min.css"
         />
         {/* Bootstrap Icons 1.11.3 (served locally per DESIGN.md rule 5: no CDN) */}
+        {/* eslint-disable-next-line @next/next/no-css-tags */}
         <link
           rel="stylesheet"
           href="/css/bootstrap-icons.min.css"
         />
         {/* Custom dark theme */}
+        {/* eslint-disable-next-line @next/next/no-css-tags */}
         <link rel="stylesheet" href="/css/dark-theme.css" />
         {/* Favicon */}
         <link
@@ -54,9 +57,9 @@ export default function RootLayout({
             </p>
             <p className="mb-0">
               &copy; 2026{" "}
-              <a href="#" className="text-muted">
+              <span className="text-muted">
                 CodeCrafters
-              </a>
+              </span>
               . All rights reserved.
             </p>
           </div>

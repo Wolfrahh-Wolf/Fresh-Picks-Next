@@ -22,7 +22,6 @@ import type { SendEmailOptions, SendEmailResult } from "./mailer";
 export async function sendEmailViaStub(
   options: SendEmailOptions
 ): Promise<SendEmailResult> {
-  // eslint-disable-next-line no-console
   console.log("[Mailer Stub]", {
     timestamp: new Date().toISOString(),
     to: options.to,

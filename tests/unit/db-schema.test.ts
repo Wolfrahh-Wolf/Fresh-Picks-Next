@@ -55,6 +55,7 @@ describe("DB Schema", () => {
       // Skip: table) =>, uniqueIndex(, index(, unique(, check(, foreignKey(
       const colMatches = block.body.matchAll(/(\w+):\s*(?!table)(?!uniqueIndex)(?!index)(?!unique)(?!check)(?!foreignKey)\w+\(/g);
       let count = 0;
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       for (const m of colMatches) {
         count++;
       }
