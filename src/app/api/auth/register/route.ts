@@ -2,13 +2,19 @@
  * POST /api/auth/register
  *
  * Start user registration — validate form, check username uniqueness,
- * send registration OTP, issue signed flow cookie (10-min TTL).
+ * hash password + INSERT user, generate/store OTP, send OTP email.
+ *
+ * Rate limit: 3 OTP sends per hour per email (Redis-backed).
+ * SECURITY: password hashed with bcrypt cost 12 before storage.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
+import { hashPassword } from "@/lib/auth";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
+import { otpSendRateLimit } from "@/lib/rate-limit";
+import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
 
 function validateEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -18,29 +24,6 @@ function validatePassword(password: string): boolean {
   return /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,}$/.test(
     password
   );
-}
-
-const sendLimits = new Map<string, number[]>();
-
-function checkSendLimit(email: string): boolean {
-  const now = Date.now();
-  const windowMs = 60 * 60 * 1000;
-  const maxSends = 3;
-
-  const existing = sendLimits.get(email);
-  if (!existing) {
-    sendLimits.set(email, [now]);
-    return true;
-  }
-
-  const recent = (existing as number[]).filter((t) => now - t < windowMs);
-  if (recent.length >= maxSends) {
-    return false;
-  }
-
-  recent.push(now);
-  sendLimits.set(email, recent);
-  return true;
 }
 
 export async function POST(req: NextRequest) {
@@ -102,7 +85,9 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!checkSendLimit(email.toLowerCase())) {
+    // Rate limit: 3 OTP sends per hour per email
+    const rateResult = otpSendRateLimit(email.toLowerCase(), "register");
+    if (!rateResult.allowed) {
       return NextResponse.json(
         {
           status: "ERROR",
@@ -112,6 +97,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Hash password BEFORE storing
+    const hashedPassword = await hashPassword(password);
+
+    // Build address from components
+    const address = `${door}, ${street}, ${area}, ${pincode}`;
+
+    // Insert user into DB with hashed password
+    await pool`
+      INSERT INTO users (username, password, full_name, email, phone, address, session_version)
+      VALUES (${username}, ${hashedPassword}, ${fullName}, ${email.toLowerCase()}, ${phone}, ${address}, 0)
+    `;
+
+    // Generate and store OTP
     const otp = generateOtp();
     const salt = generateSalt();
     const otpHash = hashOtp(otp, salt);
@@ -123,10 +121,15 @@ export async function POST(req: NextRequest) {
 
     await pool`
       INSERT INTO otp_verifications (client_token, flow_key, full_key, otp_hash, otp_salt, recipient, purpose, expires_at, attempts)
-      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, ${email}, 'register', ${expiresAt}, 0)
+      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, ${email.toLowerCase()}, 'register', ${expiresAt}, 0)
     `;
 
-    // TODO: Send OTP email
+    // Send OTP email (never logs plaintext OTP)
+    const emailResult = await sendOtpRegisterEmail(email.toLowerCase(), otp, fullName);
+    if (!emailResult.success) {
+      // Mailer failure is non-fatal; the response still indicates success
+      // The frontend will show the OTP input screen regardless
+    }
 
     const flowExpire = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const flowCookie = `${clientToken}:${flowExpire}`;
@@ -136,9 +139,11 @@ export async function POST(req: NextRequest) {
         status: "SUCCESS",
         message:
           "Registration OTP created. Complete verification to finish signup.",
-        user_email: email,
+        user_email: email.toLowerCase(),
         otp_sent: true,
-        otp_message: "Verification OTP sent to your registered email.",
+        otp_message: emailResult.success
+          ? "Verification OTP sent to your registered email."
+          : "Could not send OTP email. Use resend OTP.",
       },
       { status: 200 }
     );
