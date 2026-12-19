@@ -175,7 +175,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   try {
     const razorpayOrder = await fetchOrder(razorpayOrderId);
     const razorpayAmount = razorpayOrder.amount;
-    if (Math.abs(razorpayAmount - expectedAmount) > 1) {
+    if (Math.abs(razorpayAmount - expectedAmount) > 0) {
       try {
         await redis.del(redisKey);
       } catch {
@@ -188,6 +188,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     }
   } catch {
     // Cross-check skipped — log and continue
+    console.error('[Verify] Amount cross-check skipped: Razorpay API unavailable');
   }
 
   // ── Slot validation ─────────────────────────────────────────────────
@@ -228,8 +229,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // ── Helper: generate next order ID from current max ─────────────────
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const generateOrderId = async (tx: any): Promise<string> => {
-    const maxRow = await tx`
+  const generateOrderId = async (queryExecutor: any): Promise<string> => {
+    const maxRow = await queryExecutor`
       SELECT order_id
       FROM orders
       WHERE deleted_at IS NULL
@@ -250,7 +251,12 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   };
 
   // ── Single Postgres transaction with retry on UNIQUE violation ──────
+  // Generate order_id once before the retry loop to prevent rescanning
+  // MAX(order_id) on each retry, which can cause repeated retries when
+  // another transaction commits the same generated ID between retries.
   const MAX_RETRIES = 3;
+  const orderId = await generateOrderId(pool);
+
   let orderResult: {
     orderId: string;
     total: number;
@@ -319,8 +325,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           `;
         }
 
-        // 3. Order ID generation (max-scan + 1) — retried on UNIQUE violation
-        const orderId = await generateOrderId(tx);
+        // 3. Use pre-generated order ID (deterministic across retries)
+        // orderId is generated once before the retry loop
 
         // 4. Atomic stock decrement for purchased items
         const nonFreeItems = cartItems.filter(
