@@ -12,7 +12,8 @@ import { cartService } from "@/lib/cart";
 import redis from "@/lib/redis";
 import { createOrder } from "@/lib/razorpay";
 
-const MINIMUM_ORDER_AMOUNT = Number(process.env.MINIMUM_ORDER_AMOUNT) || 100;
+const min = Number(process.env.MINIMUM_ORDER_AMOUNT);
+const MINIMUM_ORDER_AMOUNT = isNaN(min) || min <= 0 ? 100 : min;
 const VALID_SLOTS = ["Morning", "Afternoon", "Evening"];
 
 export async function POST(req: NextRequest): Promise<NextResponse> {
