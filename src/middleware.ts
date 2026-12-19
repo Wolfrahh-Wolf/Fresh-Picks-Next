@@ -37,6 +37,7 @@ export function middleware(req: NextRequest) {
     "/api/auth/password-reset",
     "/api/health",
     "/api/mailer",
+    "/product_images",
   ];
 
   if (publicPaths.some((p) => path.startsWith(p))) {
@@ -56,6 +57,9 @@ export function middleware(req: NextRequest) {
     "/api/users/me/patch",
     "/api/users/me/password",
     "/api/users",
+    "/api/users/me",
+    "/api/users/me/patch",
+    "/api/users/me/password",
     "/api/orders",
     "/api/cart",
     "/api/checkout",
@@ -92,6 +96,6 @@ export const config = {
      * - _next/image (image optimization files)
      * - favicon.ico (favicon file)
      */
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.png$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:png|jpeg|jpg|gif|webp)$).*)",
   ],
 };

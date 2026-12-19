@@ -6,25 +6,19 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 
 ### Added
 
-- **M5 Auth — full OTP-based flow** (high risk)
-  - Redis-backed windowed rate limiting: login 5/15 min, OTP-send 3/hr/email, password-reset 3/hr/email; Redis-down → fail-closed with 5 min retry (`src/lib/rate-limit.ts`)
-  - OTP email sending service with 5 template functions (login, register, password-reset, password-change, cancel-order) using legacy templates (`src/lib/auth/otp-email.ts`)
-  - Auth API routes: login/user, login/admin, register, verify-otp, logout, register/resend-otp, password-reset/request, password-reset/confirm, users/me (GET/PATCH), users/me/password (send-otp/resend-otp/main)
-  - Pages: login/[role], register, reset-password, dashboard, profile, settings/security, logout
-  - Navbar wired with session-based role detection (server component, edge-compatible session decoder)
-  - Middleware updated to cover auth, password-reset, and users/me paths
-  - Config: SESSION_TTL_HOURS, FREEBIE_TRIGGER_AMOUNT added
-  - Edge-compatible session decoder for Navbar (`src/lib/session-edge.ts`)
+- **M6 Catalog** — shop page (DESIGN S9), product image route with path traversal prevention (F14), admin inventory page (S7), CacheService (Redis-backed, TTL 60/30/120 per endpoint), GET /api/products (public, 60s cache), GET /api/admin/inventory (admin, 60s cache), PATCH /api/products/[id] (stock/price/validity), PATCH /api/promo-items/[id] (free-item stock), CacheService invalidation on PATCH
 
 ### Changed
 
+- Middleware updated to exclude all image extensions (.jpeg/.jpg/.gif/.webp) and /product_images/* from session gate
+
 ### Fixed
 
-- `reset-password` page: wrapped `useSearchParams()` in Suspense to fix Next.js 16 CSR bailout warning
-- Navbar: replaced `crypto` import with edge-compatible session decoder to fix Edge Runtime compatibility
-- Test env: all mailer tests updated with `SESSION_TTL_HOURS` env var
-- Lint: resolved unused variable warnings across 9 files; replaced `<a>` elements with `<Link>` in register and reset-password pages
-- TypeScript: async rate-limit wrapper calls now use `await`
+- GET /api/products made public per API-CONTRACTS (removed incorrect session gate)
+- Product image URLs fixed from .jpg to .jpeg to match actual filenames
+- PATCH /api/products/[id] removed non-existent updated_at column
+- Middleware regex changed to non-capturing group for Turbopack compatibility
+- Lint error removed (unused variable in PATCH route)
 
 ### Security
 

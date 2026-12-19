@@ -1,4 +1,4 @@
-# Flask → Next.js Full Migration (Fresh Picks)
+﻿# Flask → Next.js Full Migration (Fresh Picks)
 
 Status: in-progress
 Class: complex
@@ -300,6 +300,8 @@ Required: yes
 
 ## Next step
 2026-12-12: **M5 (Auth) implementation in progress.** Task file: `.agents/tasks/module-5-auth.md`. M1–M4 code present in repo. M5 needs: rate-limit service (Redis), OTP email sending, fix existing auth routes (login/register/verify-otp to send email + create user), new routes (password-reset, password-change, resend-otp, profile API), auth pages (login, register, reset-password, dashboard, profile, settings/security), Navbar role-aware wiring, middleware updates. After M5: implementer → tester → reviewer + security-auditor, then M6 catalog.
+
+**Current status (2026-12-12):** M1-M6 completed. M5: task file `.agents/tasks/module-5-auth.md`. M6: task file `.agents/tasks/module-6-catalog.md`. Next: M7 (Cart) - `feat/cart`.
 
 ## Decisions and approvals
 - 2026-12-04: user approved full migration scope (plan approval completed 2026-12-07 — see below).
