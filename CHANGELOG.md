@@ -21,3 +21,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Lint error removed (unused variable in PATCH route)
 
 ### Security
+
+- Anti-enumeration: login returns identical message for unknown user vs wrong password
+- Role escalation prevention: derive role from DB OTP record, never trust client body
+- OTP: 6-digit salted hash, 10-min TTL, 5-attempt brute-force protection (DB counter)
+- Session: HMAC-SHA256, 4h TTL, HttpOnly/Secure/SameSite=Lax

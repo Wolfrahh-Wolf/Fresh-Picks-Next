@@ -17,6 +17,7 @@ export function validateEnv(): void {
     { key: "POSTGRES_PASSWORD", label: "POSTGRES_PASSWORD" },
     { key: "REDIS_URL", label: "REDIS_URL" },
     { key: "SESSION_HMAC_SECRET", label: "SESSION_HMAC_SECRET" },
+    { key: "SESSION_TTL_HOURS", label: "SESSION_TTL_HOURS" },
     { key: "APP_URL", label: "APP_URL" },
     // Mailer — at least one provider must be configured
     { key: "MAILER_PROVIDER", label: "MAILER_PROVIDER" },
@@ -46,6 +47,14 @@ export function validateEnv(): void {
     );
   }
 
+  // Validate SESSION_TTL_HOURS
+  const ttl = parseInt(process.env.SESSION_TTL_HOURS!, 10);
+  if (isNaN(ttl) || ttl <= 0) {
+    throw new Error(
+      "SESSION_TTL_HOURS must be a positive integer"
+    );
+  }
+
   // Validate provider-specific required vars
   if (provider === "smtp") {
     const smtpRequired = [
@@ -57,8 +66,6 @@ export function validateEnv(): void {
         missing.push(label);
       }
     }
-    // SMTP_PASS is required but we don't error if missing — nodemailer will
-    // use null auth; still, best practice to require it.
     const smtpPass = process.env.SMTP_PASS;
     if (!smtpPass || smtpPass.trim() === "") {
       missing.push("SMTP_PASS");
@@ -120,4 +127,26 @@ export function getMailerConfig(): MailerConfig {
       apiKey: process.env.RESEND_API_KEY!,
     },
   };
+}
+
+/**
+ * Get SESSION_TTL_HOURS from environment.
+ * Required variable — validated in validateEnv().
+ */
+export function getSessionTtlHours(): number {
+  const ttl = parseInt(process.env.SESSION_TTL_HOURS!, 10);
+  return isNaN(ttl) || ttl <= 0 ? 4 : ttl;
+}
+
+/**
+ * Get FREEBIE_TRIGGER_AMOUNT from environment.
+ * Defaults to 5000 if not set.
+ */
+export function getFreebieTriggerAmount(): number {
+  const val = process.env.FREEBIE_TRIGGER_AMOUNT;
+  if (val) {
+    const n = parseInt(val, 10);
+    if (!isNaN(n) && n > 0) return n;
+  }
+  return 5000; // default
 }

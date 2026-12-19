@@ -13,6 +13,8 @@ import pool from "@/db";
 import redis from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
+import { otpSendRateLimit } from "@/lib/rate-limit";
+import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -141,6 +143,19 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // Hash password BEFORE storing
+    const hashedPassword = await hashPassword(password);
+
+    // Build address from components
+    const address = `${door}, ${street}, ${area}, ${pincode}`;
+
+    // Insert user into DB with hashed password
+    await pool`
+      INSERT INTO users (username, password, full_name, email, phone, address, session_version)
+      VALUES (${username}, ${hashedPassword}, ${fullName}, ${email.toLowerCase()}, ${phone}, ${address}, 0)
+    `;
+
+    // Generate and store OTP
     const otp = generateOtp();
     const salt = generateSalt();
     const otpHash = hashOtp(otp, salt);
@@ -152,10 +167,15 @@ export async function POST(req: NextRequest) {
 
     await pool`
       INSERT INTO otp_verifications (client_token, flow_key, full_key, otp_hash, otp_salt, recipient, purpose, expires_at, attempts)
-      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, ${email}, 'register', ${expiresAt}, 0)
+      VALUES (${clientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, ${email.toLowerCase()}, 'register', ${expiresAt}, 0)
     `;
 
-    // TODO: Send OTP email
+    // Send OTP email (never logs plaintext OTP)
+    const emailResult = await sendOtpRegisterEmail(email.toLowerCase(), otp, fullName);
+    if (!emailResult.success) {
+      // Mailer failure is non-fatal; the response still indicates success
+      // The frontend will show the OTP input screen regardless
+    }
 
     const flowExpire = new Date(Date.now() + 10 * 60 * 1000).toISOString();
     const flowCookie = `${clientToken}:${flowExpire}`;
@@ -165,9 +185,11 @@ export async function POST(req: NextRequest) {
         status: "SUCCESS",
         message:
           "Registration OTP created. Complete verification to finish signup.",
-        user_email: email,
+        user_email: email.toLowerCase(),
         otp_sent: true,
-        otp_message: "Verification OTP sent to your registered email.",
+        otp_message: emailResult.success
+          ? "Verification OTP sent to your registered email."
+          : "Could not send OTP email. Use resend OTP.",
       },
       { status: 200 }
     );

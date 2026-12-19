@@ -1,30 +1,41 @@
-"use client";
-
 import Link from "next/link";
+import { decodeSessionCookie } from "@/lib/session-edge";
 
 /**
- * Navbar component — Bootstrap navbar with role-based links and 4 a11y fixes (OQ-6).
+ * Navbar component — Bootstrap navbar with role-based links.
  *
- * A11y fixes:
- * 1. nav role="navigation" + aria-label on <nav>
- * 2. aria-hidden on decorative icons (bi-basket3-fill brand, chevron in hero)
- * 3. aria-controls/aria-expanded/aria-label on hamburger toggle
- * 4. Proper <label> association on login form inputs
+ * Server component that reads session cookie to determine role.
+ * Uses edge-compatible session decoder (no crypto dependency).
  *
  * Role-based links (anonymous / guest):
  *   Login, Register
  * Role-based links (user):
- *   Shop, Cart, Profile, My Orders, Dashboard, Logout
+ *   Shop, Cart, Profile, My Orders, Dashboard, Settings, Logout
  * Role-based links (admin):
  *   Dashboard, Inventory, Orders, Users, Analytics, Logout
  *
- * NOTE: This scaffold has no auth layer yet, so all roles render the same
- * "anonymous" nav. The role-aware rendering will be wired up in a later module.
+ * A11y fixes:
+ * 1. nav role="navigation" + aria-label on <nav>
+ * 2. aria-hidden on decorative icons (bi-basket3-fill brand)
+ * 3. aria-controls/aria-expanded/aria-label on hamburger toggle
  */
 
-export default function Navbar() {
-  // For the scaffold, show anonymous nav (will be wired to session in a later module)
-  const role = "anonymous" as "anonymous" | "user" | "admin";
+export default async function Navbar() {
+  // Read session cookie via server component (edge-compatible)
+  let role: "anonymous" | "user" | "admin" = "anonymous";
+
+  try {
+    const { cookies } = await import("next/headers");
+    const cookieStore = await cookies();
+    const sessionCookie = cookieStore.get("fp_session")?.value;
+    const decoded = decodeSessionCookie(sessionCookie);
+    if (decoded) {
+      role = decoded.role;
+    }
+  } catch {
+    // Session parsing failed — default to anonymous
+    role = "anonymous";
+  }
 
   return (
     <nav
@@ -145,20 +156,16 @@ export default function Navbar() {
                     My Orders
                   </Link>
                 </li>
+                <li className="nav-item">
+                  <Link className="nav-link" href="/settings/security">
+                    <i
+                      className="bi bi-gear me-1"
+                      aria-hidden="true"
+                    ></i>
+                    Settings
+                  </Link>
+                </li>
               </>
-            )}
-
-            {/* Settings — user */}
-            {role === "user" && (
-              <li className="nav-item">
-                <Link className="nav-link" href="/settings/security">
-                  <i
-                    className="bi bi-gear me-1"
-                    aria-hidden="true"
-                  ></i>
-                  Settings
-                </Link>
-              </li>
             )}
 
             {/* Logout — logged-in roles */}
@@ -174,7 +181,7 @@ export default function Navbar() {
               </li>
             )}
 
-            {/* Anonymous: Login (with form-label association a11y fix #4) */}
+            {/* Anonymous: Login + Register */}
             {role === "anonymous" && (
               <>
                 <li className="nav-item">
