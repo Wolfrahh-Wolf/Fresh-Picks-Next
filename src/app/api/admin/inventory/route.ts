@@ -51,7 +51,7 @@ interface FreeItemRow {
 export async function GET(req: NextRequest) {
   // ── Session check ─────────────────────────────────────────
 
-  const sessionResult = getSessionFromRequest(req);
+  const sessionResult = await getSessionFromRequest(req);
   if (!sessionResult || !sessionResult.valid) {
     return NextResponse.json(
       { status: "ERROR", message: "Not authenticated" },

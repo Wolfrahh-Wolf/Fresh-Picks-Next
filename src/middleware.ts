@@ -27,7 +27,7 @@ const PUBLIC_PATHS = [
   "/product_images",
 ];
 
-export function middleware(req: NextRequest) {
+export async function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
   // ── Public paths — skip Origin check + session auth ───────────────────
@@ -71,7 +71,7 @@ export function middleware(req: NextRequest) {
   ];
 
   if (protectedPaths.some((p) => path.startsWith(p))) {
-    const sessionResult = getSessionFromRequest(req);
+    const sessionResult = await getSessionFromRequest(req);
     if (!sessionResult || !sessionResult.valid) {
       return NextResponse.redirect(new URL("/login/user", req.nextUrl));
     }
@@ -79,7 +79,7 @@ export function middleware(req: NextRequest) {
 
   // ── Admin paths require admin role ─────────────────────────────────────
   if (path.startsWith("/admin") || path.startsWith("/api/admin")) {
-    const sessionResult = getSessionFromRequest(req);
+    const sessionResult = await getSessionFromRequest(req);
     if (!sessionResult || !sessionResult.valid) {
       return NextResponse.redirect(new URL("/login/admin", req.nextUrl));
     }

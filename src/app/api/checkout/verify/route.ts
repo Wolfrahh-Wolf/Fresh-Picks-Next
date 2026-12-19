@@ -50,7 +50,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const parsed = parseSession(sessionToken);
+  const parsed = await parseSession(sessionToken);
   if (!parsed.valid || !parsed.payload?.subject_id) {
     return NextResponse.json(
       { status: "ERROR", message: "Unauthorized" },

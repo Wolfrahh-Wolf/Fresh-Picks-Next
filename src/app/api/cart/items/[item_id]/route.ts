@@ -31,7 +31,7 @@ async function validateSession(): Promise<
     );
   }
 
-  const parsed = parseSession(sessionToken);
+  const parsed = await parseSession(sessionToken);
   if (!parsed.valid || !parsed.payload?.subject_id) {
     return NextResponse.json(
       { status: "ERROR", message: "Unauthorized" },

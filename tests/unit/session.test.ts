@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for session management — HMAC-SHA256 signed cookies.
  *
  * Tests:
@@ -58,9 +58,9 @@ describe("session creation", () => {
 });
 
 describe("session signing and verification", () => {
-  it("should sign and parse a session cookie", () => {
+  it("should sign and parse a session cookie", async () => {
     const payload = createSessionPayload("U1001", "user", 0);
-    const cookie = createSessionCookie(payload);
+    const cookie = await createSessionCookie(payload);
     // Cookie format: fp_session=<signed_value>; Path=/; ...
     expect(cookie).toContain("fp_session=");
     expect(cookie).toContain("."); // signature separator
@@ -69,56 +69,56 @@ describe("session signing and verification", () => {
     expect(cookie).toContain("SameSite=Lax");
   });
 
-  it("should parse a valid session", () => {
+  it("should parse a valid session", async () => {
     const payload = createSessionPayload("U1001", "user", 0);
-    const cookie = createSessionCookie(payload);
+    const cookie = await createSessionCookie(payload);
     // Extract the signed value
     const match = cookie.match(/fp_session=([^;]+)/);
     expect(match).toBeTruthy();
     const signedValue = match![1];
 
-    const result = parseSession(signedValue);
+    const result = await parseSession(signedValue);
     expect(result.valid).toBe(true);
     expect(result.payload?.subject_id).toBe("U1001");
     expect(result.payload?.role).toBe("user");
     expect(result.payload?.session_version).toBe(0);
   });
 
-  it("should reject tampered signature", () => {
+  it("should reject tampered signature", async () => {
     const payload = createSessionPayload("U1001", "user", 0);
-    const cookie = createSessionCookie(payload);
+    const cookie = await createSessionCookie(payload);
     const match = cookie.match(/fp_session=([^;]+)/);
     expect(match).toBeTruthy();
 
     // Tamper with the payload
     const tampered = match![1] + "0";
-    const result = parseSession(tampered);
+    const result = await parseSession(tampered);
     expect(result.valid).toBe(false);
     expect(result.reason).toBeDefined();
   });
 
-  it("should reject wrong secret", () => {
+  it("should reject wrong secret", async () => {
     const payload = createSessionPayload("U1001", "user", 0);
-    const cookie = createSessionCookie(payload);
+    const cookie = await createSessionCookie(payload);
     const match = cookie.match(/fp_session=([^;]+)/);
     expect(match).toBeTruthy();
 
     // Parse with a different secret
     process.env.SESSION_HMAC_SECRET = "b".repeat(64);
-    const result = parseSession(match![1]);
+    const result = await parseSession(match![1]);
     expect(result.valid).toBe(false);
   });
 
-  it("should reject malformed cookie", () => {
-    expect(parseSession("not-a-valid-cookie").valid).toBe(false);
-    expect(parseSession("").valid).toBe(false);
-    expect(parseSession(null as unknown as string).valid).toBe(false);
-    expect(parseSession(undefined as unknown as string).valid).toBe(false);
+  it("should reject malformed cookie", async () => {
+    expect((await parseSession("not-a-valid-cookie")).valid).toBe(false);
+    expect((await parseSession("")).valid).toBe(false);
+    expect((await parseSession(null as unknown as string)).valid).toBe(false);
+    expect((await parseSession(undefined as unknown as string)).valid).toBe(false);
   });
 });
 
 describe("session expiry", () => {
-  it("should reject expired session", () => {
+  it("should reject expired session", async () => {
     // Manually create a payload with expired expiry
     const expiredPayload = {
       subject_id: "U1001",
@@ -126,10 +126,10 @@ describe("session expiry", () => {
       session_version: 0,
       exp: new Date(Date.now() - 60000).toISOString(), // 1 min ago
     };
-    const cookie = createSessionCookie(expiredPayload);
+    const cookie = await createSessionCookie(expiredPayload);
     const match = cookie.match(/fp_session=([^;]+)/);
     expect(match).toBeTruthy();
-    const result = parseSession(match![1]);
+    const result = await parseSession(match![1]);
     expect(result.valid).toBe(false);
     expect(result.reason).toBe("invalid signature or payload");
   });
