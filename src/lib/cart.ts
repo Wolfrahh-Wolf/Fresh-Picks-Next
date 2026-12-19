@@ -1,8 +1,12 @@
 /**
  * CartService — raw-SQL cart queries (postgres.js).
  *
- * Subtask A1: getCartItems — fetch a user's cart with live product prices,
- * compute totals, and report freebie eligibility.
+ * Subtask A1: getCartItems     — fetch a user's cart with live prices, totals, freebie eligibility
+ * Subtask A2: upsertItem       — INSERT or UPDATE quantity (ON CONFLICT)
+ * Subtask A3: updateItemQty    — UPDATE qty_g; fail if item not in cart
+ * Subtask A4: removeItem       — DELETE item; fail if item not in cart
+ * Subtask A5: isCheckoutPending— check Redis key for pending checkout flag
+ * Subtask A6: getPaidTotal     — sum of non-free item_total
  */
 
 import pool from "@/db";
