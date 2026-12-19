@@ -16,3 +16,65 @@
   --danger: #f44747;
   --warning: #cca700;
 }
+
+/* ── Cart page styles ───────────────────────────────────────────── */
+
+.cart-item-row {
+  transition: opacity 0.3s ease;
+}
+
+.cart-item-row:hover {
+  border-color: var(--accent-light) !important;
+}
+
+.cart-progress .progress-bar {
+  transition: width 0.3s ease, background-color 0.3s ease;
+}
+
+.cart-summary {
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+}
+
+.cart-summary .card-body {
+  border-radius: 12px;
+}
+
+/* Veg / non-veg badge */
+.veg-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1px solid #fff;
+}
+
+.veg-badge--veg {
+  background-color: #28a745;
+}
+
+.veg-badge--nonveg {
+  background-color: #dc3545;
+}
+
+/* Empty cart illustration */
+.cart-empty-icon {
+  font-size: 4rem;
+  margin-bottom: 1rem;
+}
+
+/* Progress bar variants */
+.cart-progress .progress-bar--warning {
+  background-color: var(--warning) !important;
+}
+
+.cart-progress .progress-bar--accent {
+  background-color: var(--accent) !important;
+}
+
+.cart-progress .progress-bar--success {
+  background-color: var(--success) !important;
+}
+
