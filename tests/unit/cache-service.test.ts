@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 describe("CacheService", () => {
-  let service: CacheService;
+  let _service: CacheService;
 
   beforeEach(() => {
     vi.doMock("@/lib/redis", () => ({
@@ -46,7 +46,7 @@ describe("CacheService", () => {
 
   beforeEach(async () => {
     const _mod = await import("@/lib/cache");
-    service = new CacheService();
+    _service = new CacheService();
   });
 
   // ── get ──────────────────────────────────────────────────────────────

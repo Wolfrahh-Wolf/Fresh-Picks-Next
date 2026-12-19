@@ -26,14 +26,6 @@ const eslintConfig = [
   },
   ...nextConfig,
 
-  // Test files: ignore unused function arguments (common in mock pool functions)
-  {
-    files: ["tests/**/*.ts"],
-    rules: {
-      "@typescript-eslint/no-unused-vars": ["error", { args: "none" }],
-    },
-  },
-
   // TypeScript files: use @typescript-eslint parser and plugin
   {
     files: ["**/*.ts", "**/*.tsx"],
@@ -52,6 +44,14 @@ const eslintConfig = [
         "error",
         { argsIgnorePattern: "^_+", varsIgnorePattern: "^_" },
       ],
+    },
+  },
+
+  // Test files: ignore unused function arguments (common in mock pool functions)
+  {
+    files: ["tests/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-unused-vars": ["error", { args: "none", varsIgnorePattern: "^_" }],
     },
   },
 ];

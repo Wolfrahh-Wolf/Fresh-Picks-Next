@@ -161,7 +161,7 @@ describe("Razorpay SDK wrapper", () => {
     Object.defineProperty(process.env, "NODE_ENV", { value: "production", writable: true, configurable: true });
 
     vi.resetModules();
-    const { createOrder } = await import("@/lib/razorpay");
+    const { createOrder: _createOrder } = await import("@/lib/razorpay");
 
     // Remove the key ID
     delete process.env.RAZORPAY_KEY_ID;
