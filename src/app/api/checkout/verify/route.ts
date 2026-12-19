@@ -226,189 +226,212 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const paidTotal = cartService.getPaidTotal(cartResult.items);
 
-  // ── Single Postgres transaction ─────────────────────────────────────
-  try {
-    const orderResult = await pool.begin(async (tx) => {
-      // 1. Freebie injection
-      const freebieTriggerAmount = Number(process.env.FREEBIE_TRIGGER_AMOUNT) || 500;
-      const tiers = Math.floor(paidTotal / freebieTriggerAmount);
-      const freebieItems: Array<{
-        item_id: string;
-        name: string;
-        qty_g: number;
-        price_at_order: number;
-        is_free: boolean;
-      }> = [];
-
-      if (tiers > 0) {
-        const freeRows = await tx`SELECT vf_id, name, free_qty_g, stock_g FROM free_items`;
-
-        for (const fr of freeRows) {
-          const freeQty = (Number(fr.free_qty_g) || 0) * tiers;
-          const stockCap = Number(fr.stock_g) || 0;
-          const actualQty = Math.min(freeQty, stockCap);
-          if (actualQty > 0) {
-            freebieItems.push({
-              item_id: String(fr.vf_id),
-              name: String(fr.name),
-              qty_g: actualQty,
-              price_at_order: 0,
-              is_free: true,
-            });
-            // Decrement freebie stock
-            await tx`
-              UPDATE free_items
-              SET stock_g = stock_g - ${actualQty}
-              WHERE vf_id = ${String(fr.vf_id)} AND stock_g >= ${actualQty}
-            `;
-          }
-        }
-      }
-
-      // 2. Delivery boy assignment
-      let deliveryBoyId: string | null = null;
-
-      const boys = await tx<DeliveryBoyRow>`
-        SELECT boy_id, name, phone
-        FROM delivery_boys
-        WHERE is_active = true
-        ORDER BY COALESCE(last_assigned, '1970-01-01') ASC
-        LIMIT 1
-      `;
-
-      if (boys.length > 0) {
-        const chosen = boys[0];
-        deliveryBoyId = String(chosen.boy_id);
-        await tx`
-          UPDATE delivery_boys
-          SET last_assigned = now()
-          WHERE boy_id = ${chosen.boy_id}
-        `;
-      }
-
-      // 3. Order ID generation (max-scan + 1)
-      const maxRow = await tx`
-        SELECT order_id
-        FROM orders
-        WHERE deleted_at IS NULL
-        ORDER BY order_id DESC
-        LIMIT 1
-      `;
-
-      let nextSeq = 1001;
-      if (maxRow.length > 0) {
-        const lastId = String(maxRow[0].order_id);
-        const seqMatch = lastId.match(/^ORD(\d+)$/);
-        if (seqMatch) {
-          nextSeq = parseInt(seqMatch[1], 10) + 1;
-        }
-      }
-
-      const orderId = `ORD${String(nextSeq).padStart(4, "0")}`;
-
-      // 4. Atomic stock decrement for purchased items
-      const nonFreeItems = cartItems.filter(
-        (it) => !it.is_free && it.item_id.startsWith("V")
-      );
-
-      for (const item of nonFreeItems) {
-        const result = await tx`
-          UPDATE products
-          SET stock_g = stock_g - ${item.qty_g}
-          WHERE veg_id = ${item.item_id} AND stock_g >= ${item.qty_g}
-        `;
-
-        // Check if any rows were affected
-        // postgres.js returns the result; check length for UPDATE
-        const affected = (result as unknown as { length?: number })?.length ?? 0;
-        if (affected === 0) {
-          throw new Error(`INSUFFICIENT_STOCK:${item.item_id}`);
-        }
-      }
-
-      // 5. Insert order
-      await tx`
-        INSERT INTO orders (order_id, user_id, total_amount, delivery_slot,
-                           delivery_boy_id, status, razorpay_payment_id, created_at)
-        VALUES (${orderId}, ${userId}, ${paidTotal}, ${slot},
-                ${deliveryBoyId}, 'Order Placed', ${razorpayPaymentId}, now())
-      `;
-
-      // 6. Insert order items (cart items)
-      for (const item of cartItems) {
-        await tx`
-          INSERT INTO order_items (order_id, item_id, name, qty_g, price_at_order, is_free)
-          VALUES (${orderId}, ${item.item_id}, ${item.name}, ${item.qty_g},
-                  ${item.price_per_1000g}, ${item.is_free})
-        `;
-      }
-
-      // 7. Insert freebie items
-      for (const fb of freebieItems) {
-        await tx`
-          INSERT INTO order_items (order_id, item_id, name, qty_g, price_at_order, is_free)
-          VALUES (${orderId}, ${fb.item_id}, ${fb.name}, ${fb.qty_g},
-                  ${fb.price_at_order}, ${fb.is_free})
-        `;
-      }
-
-      // 8. Delete cart items
-      await tx`DELETE FROM cart_items WHERE user_id = ${userId}`;
-
-      // Return order metadata for response
-      const boyRow = boys.length > 0 ? boys[0] : null;
-
-      return {
-        orderId,
-        total: paidTotal,
-        boyName: boyRow ? String(boyRow.name) : "Unknown",
-        boyPhone: boyRow ? String(boyRow.phone) : "N/A",
-      };
-    });
-
-    // ── Delete pending-checkout Redis key (outside transaction) ────────
-    try {
-      await redis.del(redisKey);
-    } catch {
-      /* best effort */
-    }
-
-    // ── Fetch order items for response ─────────────────────────────────
-    const itemsResult = await pool`
-      SELECT item_id, name, qty_g, price_at_order, is_free
-      FROM order_items
-      WHERE order_id = ${orderResult.orderId}
-      ORDER BY id
+  // ── Helper: generate next order ID from current max ─────────────────
+  const generateOrderId = async (tx: any): Promise<string> => {
+    const maxRow = await tx`
+      SELECT order_id
+      FROM orders
+      WHERE deleted_at IS NULL
+      ORDER BY order_id DESC
+      LIMIT 1
     `;
 
-    return NextResponse.json({
-      status: "SUCCESS",
-      order_id: orderResult.orderId,
-      total: orderResult.total,
-      slot,
-      boy_name: orderResult.boyName,
-      boy_phone: orderResult.boyPhone,
-      items: itemsResult.map((it: Record<string, unknown>) => ({
-        item_id: String(it.item_id),
-        name: String(it.name),
-        qty_g: Number(it.qty_g),
-        price_at_order: Number(it.price_at_order),
-        is_free: Boolean(it.is_free),
-      })),
-    });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : "Order creation failed";
-
-    if (message.startsWith("INSUFFICIENT_STOCK:")) {
-      return NextResponse.json(
-        { status: "ERROR", message: "One or more items are no longer available in the requested quantity." },
-        { status: 409 }
-      );
+    let nextSeq = 1001;
+    if (maxRow.length > 0) {
+      const lastId = String(maxRow[0].order_id);
+      const seqMatch = lastId.match(/^ORD(\d+)$/);
+      if (seqMatch) {
+        nextSeq = parseInt(seqMatch[1], 10) + 1;
+      }
     }
 
+    return `ORD${String(nextSeq).padStart(4, "0")}`;
+  };
+
+  // ── Single Postgres transaction with retry on UNIQUE violation ──────
+  const MAX_RETRIES = 3;
+  let orderResult: Awaited<ReturnType<typeof pool.begin>> | null = null;
+
+  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+    try {
+      orderResult = await pool.begin(async (tx) => {
+        // 1. Freebie injection
+        const freebieTriggerAmount = Number(process.env.FREEBIE_TRIGGER_AMOUNT) || 500;
+        const tiers = Math.floor(paidTotal / freebieTriggerAmount);
+        const freebieItems: Array<{
+          item_id: string;
+          name: string;
+          qty_g: number;
+          price_at_order: number;
+          is_free: boolean;
+        }> = [];
+
+        if (tiers > 0) {
+          const freeRows = await tx`SELECT vf_id, name, free_qty_g, stock_g FROM free_items`;
+
+          for (const fr of freeRows) {
+            const freeQty = (Number(fr.free_qty_g) || 0) * tiers;
+            const stockCap = Number(fr.stock_g) || 0;
+            const actualQty = Math.min(freeQty, stockCap);
+            if (actualQty > 0) {
+              freebieItems.push({
+                item_id: String(fr.vf_id),
+                name: String(fr.name),
+                qty_g: actualQty,
+                price_at_order: 0,
+                is_free: true,
+              });
+              // Decrement freebie stock
+              await tx`
+                UPDATE free_items
+                SET stock_g = stock_g - ${actualQty}
+                WHERE vf_id = ${String(fr.vf_id)} AND stock_g >= ${actualQty}
+              `;
+            }
+          }
+        }
+
+        // 2. Delivery boy assignment
+        let deliveryBoyId: string | null = null;
+
+        const boys = await tx<DeliveryBoyRow>`
+          SELECT boy_id, name, phone
+          FROM delivery_boys
+          WHERE is_active = true
+          ORDER BY COALESCE(last_assigned, '1970-01-01') ASC
+          LIMIT 1
+        `;
+
+        if (boys.length > 0) {
+          const chosen = boys[0];
+          deliveryBoyId = String(chosen.boy_id);
+          await tx`
+            UPDATE delivery_boys
+            SET last_assigned = now()
+            WHERE boy_id = ${chosen.boy_id}
+          `;
+        }
+
+        // 3. Order ID generation (max-scan + 1) — retried on UNIQUE violation
+        const orderId = await generateOrderId(tx);
+
+        // 4. Atomic stock decrement for purchased items
+        const nonFreeItems = cartItems.filter(
+          (it) => !it.is_free && it.item_id.startsWith("V")
+        );
+
+        for (const item of nonFreeItems) {
+          const result = await tx`
+            UPDATE products
+            SET stock_g = stock_g - ${item.qty_g}
+            WHERE veg_id = ${item.item_id} AND stock_g >= ${item.qty_g}
+          `;
+
+          // Check if any rows were affected
+          // postgres.js returns the result; check length for UPDATE
+          const affected = (result as unknown as { length?: number })?.length ?? 0;
+          if (affected === 0) {
+            throw new Error(`INSUFFICIENT_STOCK:${item.item_id}`);
+          }
+        }
+
+        // 5. Insert order
+        await tx`
+          INSERT INTO orders (order_id, user_id, total_amount, delivery_slot,
+                             delivery_boy_id, status, razorpay_payment_id, created_at)
+          VALUES (${orderId}, ${userId}, ${paidTotal}, ${slot},
+                  ${deliveryBoyId}, 'Order Placed', ${razorpayPaymentId}, now())
+        `;
+
+        // 6. Insert order items (cart items)
+        for (const item of cartItems) {
+          await tx`
+            INSERT INTO order_items (order_id, item_id, name, qty_g, price_at_order, is_free)
+            VALUES (${orderId}, ${item.item_id}, ${item.name}, ${item.qty_g},
+                    ${item.price_per_1000g}, ${item.is_free})
+          `;
+        }
+
+        // 7. Insert freebie items
+        for (const fb of freebieItems) {
+          await tx`
+            INSERT INTO order_items (order_id, item_id, name, qty_g, price_at_order, is_free)
+            VALUES (${orderId}, ${fb.item_id}, ${fb.name}, ${fb.qty_g},
+                    ${fb.price_at_order}, ${fb.is_free})
+          `;
+        }
+
+        // 8. Delete cart items
+        await tx`DELETE FROM cart_items WHERE user_id = ${userId}`;
+
+        // Return order metadata for response
+        const boyRow = boys.length > 0 ? boys[0] : null;
+
+        return {
+          orderId,
+          total: paidTotal,
+          boyName: boyRow ? String(boyRow.name) : "Unknown",
+          boyPhone: boyRow ? String(boyRow.phone) : "N/A",
+        };
+      });
+
+      // Transaction committed successfully
+      break;
+    } catch (err: any) {
+      // Retry on UNIQUE constraint violation (Postgres error code 23505)
+      const code = err?.code;
+      if (code === "23505" && attempt < MAX_RETRIES - 1) {
+        // Unique violation — another concurrent transaction beat us; retry
+        continue;
+      }
+
+      // Re-throw other errors
+      throw err;
+    }
+  }
+
+  // ── Delete pending-checkout Redis key (outside transaction) ────────
+  try {
+    await redis.del(redisKey);
+  } catch {
+    /* best effort */
+  }
+
+  // ── Fetch order items for response ─────────────────────────────────
+  const itemsResult = await pool`
+    SELECT item_id, name, qty_g, price_at_order, is_free
+    FROM order_items
+    WHERE order_id = ${orderResult.orderId}
+    ORDER BY id
+  `;
+
+  return NextResponse.json({
+    status: "SUCCESS",
+    order_id: orderResult.orderId,
+    total: orderResult.total,
+    slot,
+    boy_name: orderResult.boyName,
+    boy_phone: orderResult.boyPhone,
+    items: itemsResult.map((it: Record<string, unknown>) => ({
+      item_id: String(it.item_id),
+      name: String(it.name),
+      qty_g: Number(it.qty_g),
+      price_at_order: Number(it.price_at_order),
+      is_free: Boolean(it.is_free),
+    })),
+  });
+} catch (err) {
+  const message = err instanceof Error ? err.message : "Order creation failed";
+
+  if (message.startsWith("INSUFFICIENT_STOCK:")) {
     return NextResponse.json(
-      { status: "ERROR", message: "Order creation failed. Please try again." },
-      { status: 500 }
+      { status: "ERROR", message: "One or more items are no longer available in the requested quantity." },
+      { status: 409 }
     );
   }
+
+  return NextResponse.json(
+    { status: "ERROR", message: "Order creation failed. Please try again." },
+    { status: 500 }
+  );
 }
