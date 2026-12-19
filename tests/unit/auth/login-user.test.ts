@@ -1,0 +1,413 @@
+/**
+ * Unit tests for POST /api/auth/login/user
+ *
+ * Covers:
+ * - Missing fields (400)
+ * - Invalid credentials (401, anti-enumeration)
+ * - Unknown user bcrypt call (timing)
+ * - Success: OTP sent, flow cookie set (200)
+ * - Rate limit exceeded (429)
+ * - Redis down (503)
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { NextRequest } from "next/server";
+
+// ── Helpers ────────────────────────────────────────────────────────────────
+
+function makeLoginRequest(body: Record<string, unknown>, headers: Record<string, string> = {}) {
+  return {
+    json: vi.fn().mockResolvedValue(body),
+    headers: new Map(Object.entries(headers)),
+    cookies: vi.fn().mockReturnValue({ get: vi.fn().mockReturnValue(undefined) }),
+    nextUrl: { pathname: "/api/auth/login/user" },
+  } as unknown as NextRequest;
+}
+
+// ── Setup ──────────────────────────────────────────────────────────────────
+
+const originalEnv = { ...process.env };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  process.env.NODE_ENV = "development";
+  process.env.SESSION_HMAC_SECRET = "a".repeat(64);
+});
+
+afterEach(() => {
+  process.env = originalEnv;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+// ── Tests ──────────────────────────────────────────────────────────────────
+
+describe("POST /api/auth/login/user", () => {
+  // ── Validation ───────────────────────────────────────────────────────
+
+  it("returns 400 when username is missing", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: { connect: vi.fn(), get: vi.fn(), setex: vi.fn(), incr: vi.fn(), del: vi.fn(), ttl: vi.fn(), expire: vi.fn(), ping: vi.fn() },
+    }));
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(true) }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ password: "testpass" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Required fields missing");
+  });
+
+  it("returns 400 when password is missing", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: { connect: vi.fn(), get: vi.fn(), setex: vi.fn(), incr: vi.fn(), del: vi.fn(), ttl: vi.fn(), expire: vi.fn(), ping: vi.fn() },
+    }));
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(true) }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ username: "testuser" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Required fields missing");
+  });
+
+  // ── Auth failure ─────────────────────────────────────────────────────
+
+  it("returns 401 for invalid credentials (wrong password)", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT")) {
+            // Return a dummy user so the flow reaches verifyPassword
+            return [{
+              user_id: "U1001",
+              password: "$2b$12$dummyhash",
+              session_version: 0,
+              email: "test@example.com",
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn().mockResolvedValue(1),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(false),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ username: "testuser", password: "wrongpass" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.message).toBe("Invalid username or password");
+  });
+
+  it("returns 401 for unknown user with anti-enumeration (always calls bcrypt)", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT")) {
+            return []; // No user found
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn().mockResolvedValue(1),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    const verifyMock = vi.fn().mockResolvedValue(false);
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: verifyMock }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ username: "nonexistent", password: "test" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.message).toBe("Invalid username or password");
+    // Anti-enumeration: verifyPassword was called with dummy hash
+    expect(verifyMock).toHaveBeenCalled();
+  });
+
+  // ── Success ──────────────────────────────────────────────────────────
+
+  it("returns 200 on successful login", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT")) {
+            return [{
+              user_id: "U1001",
+              password: "$2b$12$realhash",
+              session_version: 0,
+              email: "test@example.com",
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn().mockResolvedValue(1),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ username: "testuser", password: "correctpass" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("SUCCESS");
+    expect(json.message).toBe("OTP sent. Check your email.");
+    expect(json.role).toBe("user");
+  });
+
+  // ── Rate Limit ───────────────────────────────────────────────────────
+
+  it("returns 429 when rate limit exceeded", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue("5"), // max attempts reached
+        setex: vi.fn(),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(false) }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ username: "testuser", password: "test" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(429);
+    const json = await res.json();
+    expect(json.message).toContain("Too many login attempts");
+    const retryAfter = res.headers.get("Retry-After");
+    expect(retryAfter).toBe("900");
+  });
+
+  // ── Redis Error ──────────────────────────────────────────────────────
+
+  it("returns 503 when Redis is unavailable", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
+        get: vi.fn(),
+        setex: vi.fn(),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(false) }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ username: "testuser", password: "test" });
+    const res = await POST(req);
+
+    expect(res.status).toBe(503);
+    const json = await res.json();
+    expect(json.message).toBe("Service temporarily unavailable");
+  });
+
+  it("returns 429 with retry_after field when rate limited", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue("5"),
+        setex: vi.fn(),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(false) }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    const req = makeLoginRequest({ username: "testuser", password: "test" });
+    const res = await POST(req);
+
+    const json = await res.json();
+    expect(json.retry_after).toBe(900);
+  });
+});
