@@ -66,12 +66,25 @@ export async function createOrder(
   }
 
   const client = getRzpClient();
-  const order = await client.order.create({
-    amount,
-    currency: "INR",
-    receipt,
-    notes,
-  });
+
+  // Timeout wrapper for the Razorpay API call (5 seconds)
+  const timeout = new Promise<never>((_, reject) =>
+    setTimeout(
+      () => reject(new Error("Razorpay API timeout after 5000ms")),
+      5000
+    )
+  );
+
+  const order = await Promise.race([
+    client.order.create({
+      amount,
+      currency: "INR",
+      receipt,
+      notes,
+      payment_capture: 1,
+    }),
+    timeout,
+  ]);
 
   return {
     id: String(order.id),
