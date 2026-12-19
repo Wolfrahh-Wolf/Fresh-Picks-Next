@@ -1,34 +1,75 @@
-"use client";
-
-import { useEffect } from "react";
-import { useRouter } from "next/navigation";
-
 /**
- * Logout page — clears session via API, then redirects.
+ * GET /logout — Logout page with OQ-2 copy.
+ *
+ * Displays the exact copy from OQ-2: "End your current session."
+ * Uses a form POST to /api/auth/logout to clear the session cookie.
  */
 
-export default function LogoutPage() {
-  const router = useRouter();
+import Link from "next/link";
 
-  useEffect(() => {
-    const doLogout = async () => {
-      try {
-        await fetch("/api/auth/logout", { method: "POST" });
-      } catch {
-        // ignore network errors
-      }
-      router.replace("/login/user");
-    };
-    doLogout();
-  }, [router]);
+export const metadata = {
+  title: "Logout — FreshPicks",
+  description: "End your current session.",
+};
 
+export default async function LogoutPage() {
   return (
-    <div className="d-flex align-items-center justify-content-center min-vh-100" style={{ backgroundColor: "#1E1E1E" }}>
-      <div className="text-center">
-        <div className="spinner-border mb-3" role="status" style={{ color: "#007acc" }}>
-          <span className="visually-hidden">Logging out...</span>
+    <div
+      className="min-vh-100 d-flex align-items-center justify-content-center"
+      style={{ backgroundColor: "var(--bg-primary)" }}
+    >
+      <div
+        className="card border-0 shadow-lg text-center"
+        style={{
+          maxWidth: "400px",
+          width: "100%",
+          backgroundColor: "var(--bg-surface)",
+          borderColor: "var(--border-color)",
+        }}
+      >
+        <div className="card-body p-4 p-md-5">
+          <h2
+            className="mb-3"
+            style={{ color: "var(--text-primary)" }}
+          >
+            Logout
+          </h2>
+          <p
+            className="mb-4"
+            style={{ color: "var(--text-muted)" }}
+          >
+            End your current session.
+          </p>
+
+          <form action="/api/auth/logout" method="POST" className="d-inline-block">
+            <button
+              type="submit"
+              className="btn w-100 mb-3"
+              style={{
+                backgroundColor: "var(--danger)",
+                color: "#ffffff",
+                fontWeight: "600",
+                border: "none",
+              }}
+              onMouseOver={(e) =>
+                (e.currentTarget.style.opacity = "0.85")
+              }
+              onMouseOut={(e) =>
+                (e.currentTarget.style.opacity = "1")
+              }
+            >
+              Logout
+            </button>
+          </form>
+
+          <Link
+            href="/"
+            className="d-block text-center"
+            style={{ color: "var(--accent-light)" }}
+          >
+            &larr; Back to home
+          </Link>
         </div>
-        <p className="text-muted">Logging out...</p>
       </div>
     </div>
   );

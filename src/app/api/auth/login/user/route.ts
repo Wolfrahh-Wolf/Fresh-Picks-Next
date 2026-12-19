@@ -4,18 +4,54 @@
  * Authenticate a customer by username + password.
  * On success: generate OTP, store salted hash, send email.
  *
- * Rate limit: 5 attempts per 15 min per account+IP (Redis-backed).
- * SECURITY: anti-enumeration — same message for unknown user vs wrong password.
+ * Rate limit: 5 per 15 min per account+IP (Redis-backed).
+ * Redis error → 503 fail-closed.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
+import redis from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
-import { loginRateLimit } from "@/lib/rate-limit";
-import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
 
+// ── Rate limiter (Redis-backed) ────────────────────────────────────────
+
+/**
+ * Redis-backed rate limiter for login attempts.
+ * 5 attempts per 15 minutes per account+IP.
+ * Redis error → throws "redis_unavailable" → caller returns 503.
+ */
+async function checkRateLimit(key: string): Promise<{ allowed: boolean }> {
+  const windowSeconds = 15 * 60; // 15 minutes
+  const maxAttempts = 5;
+
+  try {
+    await redis.connect();
+
+    // Check if key exists
+    const existing = await redis.get(key);
+    if (existing) {
+      // Count attempts for this key (stored as a simple counter)
+      const count = parseInt(existing as string, 10);
+      if (count >= maxAttempts) {
+        return { allowed: false };
+      }
+      // Increment counter
+      await redis.incr(key);
+      return { allowed: true };
+    }
+
+    // First attempt — set key with counter and TTL
+    await redis.setex(key, windowSeconds, "1");
+    return { allowed: true };
+  } catch {
+    throw new Error("redis_unavailable");
+  }
+}
+
+// ┐
+// ┘ POST handler
 export async function POST(req: NextRequest) {
   try {
     const { username, password } = (await req.json()) as {
@@ -31,26 +67,30 @@ export async function POST(req: NextRequest) {
     }
 
     const ip = req.headers.get("x-forwarded-for") ?? "unknown";
-    const rateResult = await loginRateLimit("user", username, ip);
-    if (rateResult.temporary) {
+    const rateKey = `rl:login:user:${username}:${ip}`;
+
+    let rateAllowed = false;
+
+    try {
+      const result = await checkRateLimit(rateKey);
+      rateAllowed = result.allowed;
+    } catch {
       return NextResponse.json(
-        {
-          status: "ERROR",
-          message: "Service temporarily unavailable. Please try again later.",
-        },
+        { status: "ERROR", message: "Service temporarily unavailable" },
         { status: 503 }
       );
     }
-    if (!rateResult.allowed) {
+
+    if (!rateAllowed) {
       const response = NextResponse.json(
         {
           status: "ERROR",
           message: "Too many login attempts. Try again later.",
-          retry_after: rateResult.retryAfter,
+          retry_after: 900, // 15 minutes
         },
         { status: 429 }
       );
-      response.headers.set("Retry-After", String(rateResult.retryAfter));
+      response.headers.set("Retry-After", "900");
       return response;
     }
 

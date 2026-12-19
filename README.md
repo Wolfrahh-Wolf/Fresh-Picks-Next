@@ -15,13 +15,13 @@ Fresh Picks is being migrated from **Flask** to **Next.js (App Router) + TypeScr
 Locked, registry-verified versions live in [docs/TECH-STACK.md](docs/TECH-STACK.md). Summary:
 
 - **Framework:** Next.js 16.5.1 (App Router) + React 19.3.0 + TypeScript 6.0.3 on Node.js 24 (24.23.0)
-- **Database:** PostgreSQL 16 (`postgres:16.16-alpine`) with Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 on postgres.js 4.2.0
+- **Database:** PostgreSQL 16 (`postgres:16.16-alpine`) with Drizzle ORM 0.45.4 + drizzle-kit 1.0.0-rc.6 on postgres.js 4.2.0
 - **Cache + pub/sub:** Redis 7 (`redis:7.4-alpine`) via ioredis 6.1.1
 - **Payments:** Razorpay 2.9.8
 - **Mail:** Resend 6.41.0 + nodemailer 10.6.3 (provider chosen by env var)
 - **PDF receipts:** pdfkit 0.21.0
 - **UI:** Bootstrap 5.3.2
-- **Testing & lint:** vitest 5.2.0-beta.2 (unit + integration) + Playwright 1.65.2 (E2E); eslint 9.39.5
+- **Testing & lint:** vitest 5.2.0-beta.2 (unit + integration) + Playwright 1.65.2 (E2E); eslint 10.17.0
 
 ## Quickstart
 

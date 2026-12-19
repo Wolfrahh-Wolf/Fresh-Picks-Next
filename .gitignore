@@ -27,3 +27,7 @@ instance/
 # OS
 .DS_Store
 Thumbs.db
+
+# Generated TypeScript files
+next-env.d.ts
+tsconfig.tsbuildinfo
