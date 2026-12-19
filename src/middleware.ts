@@ -12,10 +12,30 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/session";
 
+// Public paths — bypass both Origin/CORS gate and session auth.
+// SECURITY.md § CSRF: origin check is skipped for these paths.
+// The webhook handler relies on its own HMAC-SHA256 verification instead.
+const PUBLIC_PATHS = [
+  "/api/auth/login",
+  "/api/auth/register",
+  "/api/auth/verify-otp",
+  "/api/auth/logout",
+  "/api/auth/password-reset",
+  "/api/health",
+  "/api/mailer",
+  "/api/webhook/razorpay",
+  "/product_images",
+];
+
 export function middleware(req: NextRequest) {
   const path = req.nextUrl.pathname;
 
-  // ── CSRF Origin/Referer check on mutating requests ──────────────────────
+  // ── Public paths — skip Origin check + session auth ───────────────────
+  if (PUBLIC_PATHS.some((p) => path.startsWith(p))) {
+    return NextResponse.next();
+  }
+
+  // ── CSRF Origin/Referer check on mutating requests ─────────────────────
   // SECURITY.md § CSRF — validate Origin on POST/PATCH/DELETE.
   if (["POST", "PATCH", "DELETE"].includes(req.method ?? "")) {
     const origin = req.headers.get("origin") || "";
@@ -28,21 +48,6 @@ export function middleware(req: NextRequest) {
     }
   }
 
-  // ── Public paths — no session required ─────────────────────────────────
-  const publicPaths = [
-    "/api/auth/login",
-    "/api/auth/register",
-    "/api/auth/verify-otp",
-    "/api/auth/logout",
-    "/api/auth/password-reset",
-    "/api/health",
-    "/api/mailer",
-    "/product_images",
-  ];
-
-  if (publicPaths.some((p) => path.startsWith(p))) {
-    return NextResponse.next();
-  }
 
   // ── Authenticated paths require a session ──────────────────────────────
   const protectedPaths = [

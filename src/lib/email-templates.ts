@@ -16,7 +16,7 @@ import { readFileSync } from "fs";
 import { join } from "path";
 
 function loadTemplate(filename: string): string {
-  const dir = join(__dirname, "..", "templates", "emails");
+  const dir = join(process.cwd(), "src", "templates", "emails");
   return readFileSync(join(dir, filename), "utf-8");
 }
 

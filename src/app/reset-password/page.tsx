@@ -10,6 +10,8 @@
  */
 import Link from "next/link";
 
+import { redirect } from "next/navigation";
+
 export const metadata = {
   title: "Reset Password — FreshPicks",
   description: "Reset your FreshPicks account password.",
@@ -22,8 +24,17 @@ export default async function ResetPasswordPage({
 }) {
   const { token } = await searchParams;
 
+  if (!token) {
+    redirect("/login");
+  }
+
   return (
-    <div className="min-vh-100 d-flex align-items-center justify-content-center" style={{ backgroundColor: "var(--bg-primary)" }}>
+    <>
+      <style>{`
+        .reset-btn:hover { background-color: var(--accent-hover) !important; }
+      `}</style>
+      <div
+        className="min-vh-100 d-flex align-items-center justify-content-center" style={{ backgroundColor: "var(--bg-primary)" }}>
       <div
         className="card border-0 shadow-lg"
         style={{
@@ -73,7 +84,7 @@ export default async function ResetPasswordPage({
                   borderColor: "var(--border-color)",
                   color: "var(--text-primary)",
                 }}
-                defaultValue={token ?? ""}
+                defaultValue={token}
                 required
                 placeholder="Paste the token from your email"
               />
@@ -131,14 +142,12 @@ export default async function ResetPasswordPage({
 
             <button
               type="submit"
-              className="btn w-100 mb-3"
+              className="btn w-100 mb-3 reset-btn"
               style={{
                 backgroundColor: "var(--accent)",
                 color: "#ffffff",
                 fontWeight: "600",
               }}
-              onMouseOver={(e) => (e.currentTarget.style.backgroundColor = "var(--accent-hover)")}
-              onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "var(--accent)")}
             >
               Reset Password
             </button>
@@ -154,5 +163,6 @@ export default async function ResetPasswordPage({
         </div>
       </div>
     </div>
+    </>
   );
 }

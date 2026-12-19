@@ -89,3 +89,41 @@
   }
 }
 
+/* ── Checkout flow styles ─────────────────────────── */
+
+/* Slot selection card */
+.slot-card {
+  transition: all 0.2s ease;
+}
+
+.slot-card.selected {
+  border-width: 2px !important;
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+/* Checkout step indicator */
+.checkout-step {
+  transition: all 0.2s ease;
+}
+
+/* Loading spinner */
+.checkout-spinner {
+  border: 3px solid var(--bg-elevated);
+  border-top: 3px solid var(--accent);
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+/* Order confirmation */
+.order-confirmed .card {
+  border-width: 2px;
+  box-shadow: 0 4px 12px rgba(40, 167, 69, 0.15);
+}
+

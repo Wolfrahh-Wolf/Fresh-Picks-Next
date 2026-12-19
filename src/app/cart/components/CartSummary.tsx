@@ -1,14 +1,20 @@
 /**
  * Cart summary — glassmorphism-styled order summary with totals.
+ *
+ * Changed from link to inline checkout trigger (button that starts
+ * the checkout flow rather than navigating to /checkout).
  */
+
+"use client";
 
 interface CartSummaryProps {
   total: number;
   paidTotal: number;
   freebieApplicable: boolean;
+  onCheckout: () => void;
 }
 
-export default function CartSummary({ total, paidTotal, freebieApplicable }: CartSummaryProps) {
+export default function CartSummary({ total, paidTotal, freebieApplicable, onCheckout }: CartSummaryProps) {
   return (
     <div
       className="card cart-summary mt-4"
@@ -61,10 +67,10 @@ export default function CartSummary({ total, paidTotal, freebieApplicable }: Car
           </div>
         )}
 
-        {/* Checkout button */}
-        <a
-          href="/checkout"
+        {/* Checkout button — triggers inline flow instead of navigation */}
+        <button
           className="btn w-100 py-2"
+          onClick={onCheckout}
           style={{
             backgroundColor: "var(--accent)",
             color: "#ffffff",
@@ -77,7 +83,7 @@ export default function CartSummary({ total, paidTotal, freebieApplicable }: Car
           onMouseOut={(e) => (e.currentTarget.style.backgroundColor = "var(--accent)")}
         >
           Proceed to Checkout
-        </a>
+        </button>
       </div>
     </div>
   );
