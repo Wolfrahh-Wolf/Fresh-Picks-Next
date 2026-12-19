@@ -5,6 +5,7 @@
  * and renders empty/loading/success states.
  */
 
+import { Link } from "next/link";
 import { cookies } from "next/headers";
 import CartEmptyState from "./components/CartEmptyState";
 import CartProgress from "./components/CartProgress";
@@ -46,9 +47,9 @@ export default async function CartPage() {
       >
         <div className="text-center" style={{ color: "var(--text-primary)" }}>
           <h4>Please log in to view your cart.</h4>
-          <a href="/login/user" className="mt-3 d-inline-block" style={{ color: "var(--accent-light)" }}>
+          <Link href="/login/user" className="mt-3 d-inline-block" style={{ color: "var(--accent-light)" }}>
             Go to login
-          </a>
+          </Link>
         </div>
       </div>
     );

@@ -8,6 +8,7 @@
  *
  * Client-side validation before submission to POST /api/auth/reset/confirm.
  */
+import { Link } from "next/link";
 
 export const metadata = {
   title: "Reset Password — FreshPicks",
@@ -44,13 +45,13 @@ export default async function ResetPasswordPage({
             Enter the reset token from your email and choose a new password.
           </p>
 
-          <a
+          <Link
             href="/login"
             className="d-block text-center mb-3"
             style={{ color: "var(--accent-light)" }}
           >
             &larr; Back to login
-          </a>
+          </Link>
 
           <form action="/api/auth/reset/confirm" method="POST">
             {/* Token field (prefilled from URL) */}

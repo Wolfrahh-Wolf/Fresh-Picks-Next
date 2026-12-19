@@ -13,7 +13,6 @@ import pool from "@/db";
 import redis from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
-import { otpSendRateLimit } from "@/lib/rate-limit";
 import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
