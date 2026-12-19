@@ -227,6 +227,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const paidTotal = cartService.getPaidTotal(cartResult.items);
 
   // ── Helper: generate next order ID from current max ─────────────────
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const generateOrderId = async (tx: any): Promise<string> => {
     const maxRow = await tx`
       SELECT order_id
@@ -250,8 +251,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // ── Single Postgres transaction with retry on UNIQUE violation ──────
   const MAX_RETRIES = 3;
-  let orderResult: Awaited<ReturnType<typeof pool.begin>> | null = null;
+  let orderResult: {
+    orderId: string;
+    total: number;
+    boyName: string;
+    boyPhone: string;
+  } | null = null;
 
+  try {
   for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
     try {
       orderResult = await pool.begin(async (tx) => {
@@ -294,13 +301,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
         // 2. Delivery boy assignment
         let deliveryBoyId: string | null = null;
 
-        const boys = await tx<DeliveryBoyRow>`
+        const boys = await tx`
           SELECT boy_id, name, phone
           FROM delivery_boys
           WHERE is_active = true
           ORDER BY COALESCE(last_assigned, '1970-01-01') ASC
           LIMIT 1
-        `;
+        ` as DeliveryBoyRow[];
 
         if (boys.length > 0) {
           const chosen = boys[0];
@@ -377,9 +384,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
       // Transaction committed successfully
       break;
-    } catch (err: any) {
+    } catch (err) {
       // Retry on UNIQUE constraint violation (Postgres error code 23505)
-      const code = err?.code;
+      const code = (err as { code?: string })?.code;
       if (code === "23505" && attempt < MAX_RETRIES - 1) {
         // Unique violation — another concurrent transaction beat us; retry
         continue;
@@ -388,6 +395,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       // Re-throw other errors
       throw err;
     }
+  }
+
+  // If we reach here, the transaction succeeded on one of the attempts
+  if (!orderResult) {
+    return NextResponse.json(
+      { status: "ERROR", message: "Order creation failed after retries. Please try again." },
+      { status: 500 }
+    );
   }
 
   // ── Delete pending-checkout Redis key (outside transaction) ────────
@@ -420,7 +435,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       is_free: Boolean(it.is_free),
     })),
   });
-} catch (err) {
+  } catch (err) {
   const message = err instanceof Error ? err.message : "Order creation failed";
 
   if (message.startsWith("INSUFFICIENT_STOCK:")) {
@@ -434,4 +449,5 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     { status: "ERROR", message: "Order creation failed. Please try again." },
     { status: 500 }
   );
+  }
 }

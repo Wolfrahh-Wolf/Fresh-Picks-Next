@@ -13,7 +13,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef, useCallback } from "react";
+import { useState, useRef, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
 interface CartItem {
@@ -61,9 +61,7 @@ interface VerifyResponse {
 }
 
 export default function CheckoutFlow({
-  total,
   paidTotal: _paidTotal,
-  items,
   onConfirm,
   onError,
 }: CheckoutFlowProps) {
@@ -72,7 +70,6 @@ export default function CheckoutFlow({
   const [selectedSlot, setSelectedSlot] = useState<string>("");
   const [orderId, setOrderId] = useState<string>("");
   const [orderTotal, setOrderTotal] = useState<number>(0);
-  const [slotData, setSlotData] = useState<{ amount: number; currency: string; razorpay_order_id: string } | null>(null);
   const [orderDetails, setOrderDetails] = useState<{
     boy_name: string;
     boy_phone: string;
@@ -120,12 +117,6 @@ export default function CheckoutFlow({
         onError(json.message ?? "Failed to create payment order");
         return;
       }
-
-      setSlotData({
-        amount: json.amount ?? 0,
-        currency: json.currency ?? "INR",
-        razorpay_order_id: json.razorpay_order_id,
-      });
 
       const razorpayInstance = (window as unknown as Record<string, unknown>).Razorpay as
         | { new (opts: Record<string, unknown>): { open: () => void } }
@@ -195,32 +186,6 @@ export default function CheckoutFlow({
       onError("Failed to initiate payment. Please try again.");
     }
   }, [selectedSlot, loadRazorpay, onError, onConfirm]);
-
-  // Initialize slot data on mount
-  useEffect(() => {
-    if (!selectedSlot) return;
-
-    (async () => {
-      try {
-        const res = await fetch("/api/checkout/razorpay-order", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ delivery_slot: selectedSlot }),
-        });
-
-        const json = (await res.json()) as RazorpayOrderResponse;
-        if (json.status === "SUCCESS") {
-          setSlotData({
-            amount: json.amount ?? 0,
-            currency: json.currency ?? "INR",
-            razorpay_order_id: json.razorpay_order_id ?? "",
-          });
-        }
-      } catch {
-        // Will retry on "Proceed to Checkout" click
-      }
-    })();
-  }, [selectedSlot]);
 
   // ── Slot selection ───────────────────────────────────────────────────
   const slots = [
