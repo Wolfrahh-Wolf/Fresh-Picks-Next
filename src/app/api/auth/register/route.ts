@@ -3,12 +3,18 @@
  *
  * Start user registration — validate form, check username uniqueness,
  * send registration OTP, issue signed flow cookie (10-min TTL).
+ *
+ * Rate limit: 3 sends / hour / email (Redis-backed).
+ * Redis error → 503 fail-closed.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
+import redis from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
+
+// ── Helpers ────────────────────────────────────────────────────────────────
 
 function validateEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
@@ -20,29 +26,41 @@ function validatePassword(password: string): boolean {
   );
 }
 
-const sendLimits = new Map<string, number[]>();
-
-function checkSendLimit(email: string): boolean {
-  const now = Date.now();
-  const windowMs = 60 * 60 * 1000;
+/**
+ * Redis-backed rate limiter for OTP sends.
+ * 3 sends per hour per email.
+ * Redis error → throws "redis_unavailable" → caller returns 503.
+ */
+async function checkSendLimit(email: string): Promise<boolean> {
+  const key = `rl:register:send:${email.toLowerCase()}`;
+  const ttlSeconds = 60 * 60; // 1 hour
   const maxSends = 3;
 
-  const existing = sendLimits.get(email);
-  if (!existing) {
-    sendLimits.set(email, [now]);
+  try {
+    await redis.connect();
+
+    const existing = await redis.get(key);
+    if (existing) {
+      // Count sends (stored as a counter)
+      const count = parseInt(existing as string, 10);
+      if (count >= maxSends) {
+        return false;
+      }
+      // Increment counter
+      await redis.incr(key);
+      return true;
+    }
+
+    // First send — set key with counter and TTL
+    await redis.setex(key, ttlSeconds, "1");
     return true;
+  } catch {
+    throw new Error("redis_unavailable");
   }
-
-  const recent = (existing as number[]).filter((t) => now - t < windowMs);
-  if (recent.length >= maxSends) {
-    return false;
-  }
-
-  recent.push(now);
-  sendLimits.set(email, recent);
-  return true;
 }
 
+// ┐
+// ┘ POST handler
 export async function POST(req: NextRequest) {
   try {
     const body = (await req.json()) as Record<string, unknown>;
@@ -102,7 +120,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!checkSendLimit(email.toLowerCase())) {
+    // Rate limit check
+    let rateOk = false;
+    try {
+      rateOk = await checkSendLimit(email.toLowerCase());
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Service temporarily unavailable" },
+        { status: 503 }
+      );
+    }
+
+    if (!rateOk) {
       return NextResponse.json(
         {
           status: "ERROR",
