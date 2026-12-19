@@ -22,6 +22,8 @@ export function validateEnv(): void {
     { key: "MAILER_PROVIDER", label: "MAILER_PROVIDER" },
     // Checkout — minimum order amount (rupees, default 100)
     { key: "MINIMUM_ORDER_AMOUNT", label: "MINIMUM_ORDER_AMOUNT" },
+    // Checkout — freebie trigger amount (rupees, default 500)
+    { key: "FREEBIE_TRIGGER_AMOUNT", label: "FREEBIE_TRIGGER_AMOUNT" },
   ];
 
   const missing: string[] = [];
