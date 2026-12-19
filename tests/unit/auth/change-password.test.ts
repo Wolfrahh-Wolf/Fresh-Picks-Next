@@ -1,0 +1,539 @@
+/**
+ * Unit tests for POST /api/auth/change-password
+ *
+ * Covers:
+ * - Missing fields (400)
+ * - Weak password (400)
+ * - Same as old (400)
+ * - No session → 401
+ * - Invalid session → 401
+ * - Rate limit (429)
+ * - Wrong old password (400)
+ * - OTP not found (400)
+ * - OTP expired (400)
+ * - OTP wrong (400)
+ * - Success (200)
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { NextRequest } from "next/server";
+
+function makeChangePasswordRequest(
+  body: Record<string, unknown>,
+  sessionToken: string | undefined
+) {
+  return {
+    json: vi.fn().mockResolvedValue(body),
+    headers: new Map(),
+    cookies: vi.fn().mockReturnValue({
+      get: vi.fn().mockReturnValue(sessionToken ? { value: sessionToken } : undefined),
+    }),
+    nextUrl: { pathname: "/api/auth/change-password" },
+  } as unknown as NextRequest;
+}
+
+const originalEnv = { ...process.env };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  process.env.NODE_ENV = "development";
+  process.env.SESSION_HMAC_SECRET = "a".repeat(64);
+});
+
+afterEach(() => {
+  process.env = originalEnv;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function mockPoolForSession(sessionVersion: number) {
+  return Object.assign(
+    async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+      if (strings[0]?.includes("SELECT")) {
+        return [{ password: "$2b$12$currenthash", session_version: sessionVersion }];
+      }
+      return [];
+    },
+    { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+  );
+}
+
+describe("POST /api/auth/change-password", () => {
+  // ── Session validation ───────────────────────────────────────────────
+
+  it("returns 401 when no session cookie", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({ parseSession: vi.fn().mockReturnValue({ valid: false }) }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest({}, undefined);
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.message).toBe("Unauthorized");
+  });
+
+  it("returns 401 when session is invalid", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({ valid: false, reason: "bad signature" }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest({ old_password: "old1234!", new_password: "new1234!" }, "invalid-token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.message).toBe("Unauthorized");
+  });
+
+  // ── Body validation ──────────────────────────────────────────────────
+
+  it("returns 400 when old_password is missing", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest({ new_password: "new1234!", otp_code: "123456" }, "valid-token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("old_password, new_password, and otp_code are required");
+  });
+
+  it("returns 400 when new_password is missing", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest({ old_password: "old1234!", otp_code: "123456" }, "valid-token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("old_password, new_password, and otp_code are required");
+  });
+
+  it("returns 400 when otp_code is missing", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest({ old_password: "old1234!", new_password: "new1234!" }, "valid-token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("old_password, new_password, and otp_code are required");
+  });
+
+  it("returns 400 for weak new password", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "old1234!", new_password: "weakpass", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Password must be 8+ chars with uppercase, lowercase, digit, and special character.");
+  });
+
+  it("returns 400 when new password is same as old", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "OldPass1!", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("New password must differ from old password");
+  });
+
+  // ── Rate limit ───────────────────────────────────────────────────────
+
+  it("returns 429 when rate limit exceeded", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue("1"), // key exists → rate limited
+        setex: vi.fn(),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "NewPass1!", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(429);
+    const json = await res.json();
+    expect(json.message).toBe("Too many requests. Try again in 1 hour.");
+  });
+
+  // ── Wrong old password ───────────────────────────────────────────────
+
+  it("returns 400 when old password is incorrect", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolForSession(0) }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "WrongOld1!", new_password: "NewPass1!", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Old password is incorrect");
+  });
+
+  // ── OTP validation ───────────────────────────────────────────────────
+
+  it("returns 400 when OTP not found", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+            return [{ password: "$2b$12$currenthash", session_version: 0 }];
+          }
+          // OTP lookup returns empty
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "NewPass1!", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("OTP not found. Please request a new one.");
+  });
+
+  it("returns 400 when OTP expired", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+            return [{ password: "$2b$12$currenthash", session_version: 0 }];
+          }
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() - 60000),
+              attempts: 0,
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(true),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "NewPass1!", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("OTP expired. Please request a new one.");
+  });
+
+  it("returns 400 when OTP is wrong", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+            return [{ password: "$2b$12$currenthash", session_version: 0 }];
+          }
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(false),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "NewPass1!", otp_code: "wrongcode" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Incorrect OTP. Please try again.");
+  });
+
+  // ── Success ──────────────────────────────────────────────────────────
+
+  it("returns 200 on successful password change", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+            return [{ password: "$2b$12$currenthash", session_version: 0 }];
+          }
+          // OTP lookup
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "NewPass1!", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("SUCCESS");
+    expect(json.message).toBe("Password changed successfully");
+  });
+});

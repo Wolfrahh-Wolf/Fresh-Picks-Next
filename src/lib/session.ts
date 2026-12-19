@@ -7,8 +7,55 @@
  * Cookie attributes: HttpOnly, Secure, SameSite=Lax, absolute expiry.
  */
 
-import crypto from "crypto";
 import type { NextRequest, NextResponse } from "next/server";
+
+// ── Web Crypto helpers (Edge Runtime compatible) ────────────────────────────
+// Replaces Node.js `crypto` with Web Crypto API (crypto.subtle) which is
+// available in Next.js Edge Runtime.
+
+function hexEncode(bytes: Uint8Array): string {
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function hmacSha256(secret: string, message: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"]
+  );
+  const signature = await crypto.subtle.sign(
+    "HMAC",
+    key,
+    encoder.encode(message)
+  );
+  return hexEncode(new Uint8Array(signature));
+}
+
+function timingSafeCompare(a: string, b: string): boolean {
+  const encoder = new TextEncoder();
+  const bufA = encoder.encode(a);
+  const bufB = encoder.encode(b);
+
+  if (bufA.length !== bufB.length) {
+    // Constant-time: XOR equal-length buffers anyway
+    const dummy = new Uint8Array(bufA.length + bufB.length);
+    for (let i = 0; i < dummy.length; i++) {
+      dummy[i] = i < bufA.length ? bufA[i] : bufB[i - bufA.length];
+    }
+    return false;
+  }
+
+  let result = 0;
+  for (let i = 0; i < bufA.length; i++) {
+    result |= bufA[i] ^ bufB[i];
+  }
+  return result === 0;
+}
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -33,7 +80,6 @@ export interface ParsedSession {
 // ── Config ─────────────────────────────────────────────────────────────────
 
 const SESSION_COOKIE_NAME = "fp_session";
-const HMAC_ALGORITHM = "sha256";
 const DEFAULT_TTL_HOURS = 4;
 
 // Cookie security: Secure flag always set (per SECURITY.md).
@@ -69,29 +115,23 @@ function ttlMs(): number {
  * Sign payload → `${base64url(payload)}.${hmac-signature}`
  * Payload is JSON → base64url-encoded.
  */
-function sign(payload: SessionPayload, secret: string): string {
+async function sign(payload: SessionPayload, secret: string): Promise<string> {
   const json = JSON.stringify(payload);
   const b64 = Buffer.from(json).toString("base64url");
-  const mac = crypto
-    .createHmac(HMAC_ALGORITHM, secret)
-    .update(b64)
-    .digest("hex");
+  const mac = await hmacSha256(secret, b64);
   return `${b64}.${mac}`;
 }
 
 /**
  * Verify signature → decoded payload, or null on failure.
  */
-function verify(raw: string, secret: string): SessionPayload | null {
+async function verify(raw: string, secret: string): Promise<SessionPayload | null> {
   const parts = raw.split(".");
   if (parts.length !== 2) return null;
   const [b64, mac] = parts;
 
   // Verify signature with constant-time comparison
-  const expected = crypto
-    .createHmac(HMAC_ALGORITHM, secret)
-    .update(b64)
-    .digest("hex");
+  const expected = await hmacSha256(secret, b64);
   if (!timingSafeCompare(mac, expected)) return null;
 
   let payload: SessionPayload;
@@ -120,32 +160,14 @@ function verify(raw: string, secret: string): SessionPayload | null {
   return payload;
 }
 
-/**
- * Constant-time string comparison (prevents timing attacks).
- */
-function timingSafeCompare(a: string, b: string): boolean {
-  if (a.length !== b.length) {
-    // Run a dummy compare to keep timing constant
-    crypto.timingSafeEqual(
-      Buffer.alloc(a.length + b.length),
-      Buffer.alloc(a.length + b.length)
-    );
-    return false;
-  }
-  const bufA = Buffer.from(a);
-  const bufB = Buffer.from(b);
-  const result = crypto.timingSafeEqual(bufA, bufB);
-  return result;
-}
-
 // ── Public API ─────────────────────────────────────────────────────────────
 
 /**
  * Create a session cookie string (for Set-Cookie header).
  */
-export function createSessionCookie(payload: SessionPayload): string {
+export async function createSessionCookie(payload: SessionPayload): Promise<string> {
   const secret = getHmacSecret();
-  const signed = sign(payload, secret);
+  const signed = await sign(payload, secret);
   const expires = payload.exp;
   return `${SESSION_COOKIE_NAME}=${signed}; Path=/; HttpOnly; Secure=${IS_SECURE}; SameSite=Lax; Expires=${new Date(expires).toUTCString()}`;
 }
@@ -174,12 +196,12 @@ export function createSessionPayload(
  * Parse and verify a session from a raw cookie value.
  * Returns `{ valid: true, payload }` or `{ valid: false, reason }`.
  */
-export function parseSession(raw: string): ParsedSession {
+export async function parseSession(raw: string): Promise<ParsedSession> {
   if (!raw) {
     return { valid: false, reason: "no session cookie" };
   }
   const secret = getHmacSecret();
-  const payload = verify(raw, secret);
+  const payload = await verify(raw, secret);
   if (!payload) {
     return { valid: false, reason: "invalid signature or payload" };
   }
@@ -189,13 +211,13 @@ export function parseSession(raw: string): ParsedSession {
 /**
  * Extract session from a Next.js request, parse, and verify.
  */
-export function getSessionFromRequest(
+export async function getSessionFromRequest(
   req: NextRequest
-): ParsedSession | null {
+): Promise<ParsedSession | null> {
   try {
     const raw = req.cookies.get(SESSION_COOKIE_NAME)?.value;
     if (!raw) return null;
-    return parseSession(raw);
+    return await parseSession(raw);
   } catch {
     return null;
   }

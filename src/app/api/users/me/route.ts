@@ -12,7 +12,7 @@ import pool from "@/db";
 
 export async function GET(req: NextRequest) {
   try {
-    const sessionResult = getSessionFromRequest(req);
+    const sessionResult = await getSessionFromRequest(req);
     if (!sessionResult || !sessionResult.valid || !sessionResult.payload) {
       return NextResponse.json(
         { status: "ERROR", message: "Not authenticated" },

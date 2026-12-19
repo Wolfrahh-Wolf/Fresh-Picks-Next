@@ -21,7 +21,7 @@ import { isOtpExpired, hasAttemptsExceeded } from "@/lib/otp";
 
 export async function PATCH(req: NextRequest) {
   try {
-    const sessionResult = getSessionFromRequest(req);
+    const sessionResult = await getSessionFromRequest(req);
     if (!sessionResult || !sessionResult.valid || !sessionResult.payload) {
       return NextResponse.json(
         { status: "ERROR", message: "Not authenticated" },

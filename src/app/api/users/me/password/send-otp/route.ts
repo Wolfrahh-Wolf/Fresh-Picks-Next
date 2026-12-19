@@ -16,7 +16,7 @@ import { sendOtpPasswordChangeEmail } from "@/lib/auth/otp-email";
 
 export async function POST(req: NextRequest) {
   try {
-    const sessionResult = getSessionFromRequest(req);
+    const sessionResult = await getSessionFromRequest(req);
     if (!sessionResult || !sessionResult.valid || !sessionResult.payload) {
       return NextResponse.json(
         { status: "ERROR", message: "Not authenticated" },

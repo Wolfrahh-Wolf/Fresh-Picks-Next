@@ -17,6 +17,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
+import { cookies } from "next/headers";
 import pool from "@/db";
 import {
   createSessionPayload,
@@ -46,8 +47,9 @@ export async function POST(req: NextRequest) {
       ? (role as "user" | "admin")
       : null;
 
-    // Get flow cookie
-    const flowCookie = req.cookies.get("fp_flow")?.value;
+    // Get flow cookie via cookies() from next/headers
+    const cookieStore = await cookies();
+    const flowCookie = cookieStore.get("fp_flow")?.value;
     if (!flowCookie) {
       return NextResponse.json(
         {
@@ -215,7 +217,7 @@ export async function POST(req: NextRequest) {
       accountRows[0].session_version
     );
 
-    const sessionCookie = createSessionCookie(sessionPayload);
+    const sessionCookie = await createSessionCookie(sessionPayload);
 
     // Delete OTP record (single-use)
     await pool`DELETE FROM otp_verifications WHERE id = ${record.id}`;

@@ -1,0 +1,303 @@
+/**
+ * Unit tests for POST /api/cart/items
+ *
+ * Covers:
+ * - Missing session → 401
+ * - Invalid session → 401
+ * - Checkout pending → 409
+ * - Missing veg_id → 400
+ * - Invalid qty_g → 400
+ * - Success → 200
+ * - Product not found → 404
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { NextRequest } from "next/server";
+
+function makeCartRequest(
+  body: Record<string, unknown>,
+  sessionToken: string | undefined
+) {
+  return {
+    json: vi.fn().mockResolvedValue(body),
+    headers: new Map(),
+    cookies: vi.fn().mockReturnValue({
+      get: vi.fn().mockReturnValue(sessionToken ? { value: sessionToken } : undefined),
+    }),
+    nextUrl: { pathname: "/api/cart/items" },
+  } as unknown as NextRequest;
+}
+
+const originalEnv = { ...process.env };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  process.env.NODE_ENV = "development";
+  process.env.SESSION_HMAC_SECRET = "a".repeat(64);
+});
+
+afterEach(() => {
+  process.env = originalEnv;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+describe("POST /api/cart/items", () => {
+  // ── Session validation ───────────────────────────────────────────────
+
+  it("returns 401 when no session cookie", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({ valid: false }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: 500 }, undefined);
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.message).toBe("Unauthorized");
+  });
+
+  it("returns 401 for invalid session", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: false,
+        reason: "expired",
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: 500 }, "expired.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.message).toBe("Unauthorized");
+  });
+
+  // ── Checkout pending ─────────────────────────────────────────────────
+
+  it("returns 409 when checkout is pending", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(true),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: 500 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.message).toBe("Cart locked: checkout in progress");
+  });
+
+  // ── Body validation ──────────────────────────────────────────────────
+
+  it("returns 400 when veg_id is missing", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ qty_g: 500 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("veg_id is required");
+  });
+
+  it("returns 400 when veg_id is empty", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "", qty_g: 500 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("veg_id is required");
+  });
+
+  it("returns 400 when qty_g is not an integer", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: 1.5 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("qty_g must be a positive integer");
+  });
+
+  it("returns 400 when qty_g is zero", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: 0 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("qty_g must be a positive integer");
+  });
+
+  it("returns 400 when qty_g is negative", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: -100 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("qty_g must be a positive integer");
+  });
+
+  // ── Success ──────────────────────────────────────────────────────────
+
+  it("returns 200 on successful add", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn().mockResolvedValue(undefined),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: 500 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("SUCCESS");
+    expect(json.message).toBe("Item added to cart");
+  });
+
+  // ── Product not found ────────────────────────────────────────────────
+
+  it("returns 404 when product does not exist", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn().mockRejectedValue(new Error("Product not found: V9999")),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V9999", qty_g: 500 }, "valid.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(404);
+    const json = await res.json();
+    expect(json.message).toBe("Product not found: V9999");
+  });
+});

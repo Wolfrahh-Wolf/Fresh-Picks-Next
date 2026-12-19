@@ -1,0 +1,526 @@
+/**
+ * Unit tests for POST /api/auth/verify-otp
+ *
+ * Covers:
+ * - Missing OTP (400)
+ * - Missing flow cookie (400)
+ * - Invalid flow cookie (400)
+ * - OTP expired (400)
+ * - Too many attempts (429)
+ * - Wrong code (400)
+ * - Success: register flow (200)
+ * - Success: login flow (200)
+ * - Role mismatch → 403
+ * - Account not found → 404
+ */
+
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import type { NextRequest } from "next/server";
+
+function makeVerifyRequest(body: Record<string, unknown>, flowCookie: string | undefined) {
+  return {
+    json: vi.fn().mockResolvedValue(body),
+    headers: new Map(),
+    cookies: vi.fn().mockReturnValue({
+      get: vi.fn().mockReturnValue(flowCookie ? { value: flowCookie } : undefined),
+    }),
+    nextUrl: { pathname: "/api/auth/verify-otp" },
+  } as unknown as NextRequest;
+}
+
+const originalEnv = { ...process.env };
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  process.env.NODE_ENV = "development";
+});
+
+afterEach(() => {
+  process.env = originalEnv;
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+function mockPoolReturns(rows: unknown[]) {
+  return Object.assign(
+    async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+      return rows;
+    },
+    { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+  );
+}
+
+describe("POST /api/auth/verify-otp", () => {
+  // ── Validation ───────────────────────────────────────────────────────
+
+  it("returns 400 when OTP is missing", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolReturns([]) }));
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn(),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({}, "fake-token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("OTP is required");
+  });
+
+  it("returns 400 when flow cookie is missing", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolReturns([]) }));
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn(),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, undefined);
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Missing flow cookie. Please login first.");
+  });
+
+  it("returns 400 when flow cookie is malformed", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolReturns([]) }));
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn(),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, "");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Invalid flow cookie. Please start over.");
+  });
+
+  // ── OTP record not found / expired ───────────────────────────────────
+
+  it("returns 400 when OTP record not found", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolReturns([]) }));
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn(),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, "some-token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("OTP expired or not found. Please request a new OTP.");
+  });
+
+  it("returns 400 when OTP is expired", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+          return [{
+            id: 1,
+            otp_hash: "hash",
+            otp_salt: "salt",
+            expires_at: new Date(Date.now() - 60000), // expired 1 min ago
+            attempts: 0,
+            client_token: "token",
+            flow_key: "login:user:U1001",
+            purpose: "login",
+            recipient: "test@example.com",
+          }];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn().mockReturnValue(true),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("OTP expired or not found. Please request a new OTP.");
+  });
+
+  it("returns 429 when too many attempts", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+          return [{
+            id: 1,
+            otp_hash: "hash",
+            otp_salt: "salt",
+            expires_at: new Date(Date.now() + 600000),
+            attempts: 5,
+            client_token: "token",
+            flow_key: "login:user:U1001",
+            purpose: "login",
+            recipient: "test@example.com",
+          }];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(true),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(429);
+    const json = await res.json();
+    expect(json.message).toBe("Too many attempts. Please request a new OTP.");
+  });
+
+  it("returns 400 for wrong OTP code", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "login:user:U1001",
+              purpose: "login",
+              recipient: "test@example.com",
+            }];
+          }
+          // UPDATE attempts
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(false),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "wrongcode" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Incorrect OTP. Please try again.");
+  });
+
+  // ── Success: login flow ──────────────────────────────────────────────
+
+  it("returns 200 for successful login verification", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "login:user:U1001",
+              purpose: "login",
+              recipient: "test@example.com",
+            }];
+          }
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("session_version")) {
+            return [{ session_version: 0 }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    const createSessionPayload = vi.fn().mockReturnValue({ subject_id: "U1001", role: "user" });
+    const createSessionCookie = vi.fn().mockReturnValue("fp_session=signed.value.abc123; Path=/; HttpOnly; Secure; SameSite=Lax");
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload,
+      createSessionCookie,
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("SUCCESS");
+    expect(json.message).toBe("Authentication successful");
+    expect(json.role).toBe("user");
+    expect(json.redirect).toBe("/dashboard");
+    expect(createSessionPayload).toHaveBeenCalledWith("U1001", "user", 0);
+
+    // Session cookie set
+    const setCookies = res.headers.get("Set-Cookie");
+    expect(setCookies).toContain("fp_session=");
+    expect(setCookies).toContain("fp_flow="); // flow cookie cleared
+  });
+
+  // ── Success: register flow ───────────────────────────────────────────
+
+  it("returns 200 for successful register flow verification", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "register",
+              purpose: "register",
+              recipient: "newuser@example.com",
+            }];
+          }
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+            return [{ user_id: "U1001", session_version: 0 }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn().mockReturnValue({}),
+      createSessionCookie: vi.fn().mockReturnValue("fp_session=signed.value; Path=/; HttpOnly"),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("SUCCESS");
+    expect(json.role).toBe("user");
+  });
+
+  // ── Role mismatch ────────────────────────────────────────────────────
+
+  it("returns 403 for role mismatch (request user, flow admin)", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "login:admin:A1001",
+              purpose: "login",
+              recipient: "admin@example.com",
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    // Requesting "user" role but flow_key says "admin"
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(403);
+    const json = await res.json();
+    expect(json.message).toBe("Forbidden: role mismatch");
+  });
+
+  // ── Account not found ────────────────────────────────────────────────
+
+  it("returns 404 when register flow user not found by email", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "register",
+              purpose: "register",
+              recipient: "ghost@example.com",
+            }];
+          }
+          // User lookup returns empty
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(404);
+    const json = await res.json();
+    expect(json.message).toBe("Account not found. Please register again.");
+  });
+
+  it("returns 404 when account deleted after OTP created", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "login:user:U9999",
+              purpose: "login",
+              recipient: "deleted@example.com",
+            }];
+          }
+          // Session version lookup returns empty (account deleted)
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(404);
+    const json = await res.json();
+    expect(json.message).toBe("Account not found.");
+  });
+});
