@@ -2,7 +2,7 @@
  * POST /api/webhook/razorpay
  *
  * Handles Razorpay webhook events. Verifies HMAC-SHA256 signature via
- * X-Razorpay-Signature header. Processes payment.succeeded and
+ * X-Razorpay-Signature header. Processes payment.captured and
  * payment.failed events. Returns 200 for all acknowledged events.
  *
  * No session auth — security relies on HMAC signature verification only.
@@ -13,9 +13,9 @@ import { verifyWebhookSignature } from "@/lib/razorpay";
 import pool from "@/db";
 
 /**
- * Handle payment.succeeded — confirm or reconstruct the order.
+ * Handle payment.captured — confirm or reconstruct the order.
  */
-async function handlePaymentSucceeded(
+async function handlePaymentCaptured(
   paymentId: string,
   amount: number
 ): Promise<NextResponse> {
@@ -54,21 +54,39 @@ async function handlePaymentSucceeded(
 }
 
 /**
- * Handle payment.failed — cancel pending order if it exists.
+ * Handle payment.failed — cancel pending order if it exists and clear
+ * the Redis checkout-pending key to unlock the cart immediately.
  */
 async function handlePaymentFailed(
-  paymentId: string
+  paymentId: string,
+  razorpayOrderIdFromEvent?: string
 ): Promise<NextResponse> {
-  const order = await pool`
-    SELECT order_id, status
+  const redis = (await import("@/lib/redis")).default;
+
+  // First, try to find the order by payment ID
+  let order = await pool`
+    SELECT order_id, status, user_id
     FROM orders
     WHERE razorpay_payment_id = ${paymentId}
       AND deleted_at IS NULL
     LIMIT 1
   `;
 
+  // Fallback: look up by Razorpay order ID from the event payload
+  if (order.length === 0 && razorpayOrderIdFromEvent) {
+    order = await pool`
+      SELECT order_id, status, user_id
+      FROM orders
+      WHERE razorpay_order_id = ${razorpayOrderIdFromEvent}
+        AND deleted_at IS NULL
+      LIMIT 1
+    `;
+  }
+
   if (order.length > 0) {
     const status = String(order[0].status);
+    const userId = String(order[0].user_id);
+
     if (status === "Order Placed") {
       await pool`
         UPDATE orders
@@ -99,10 +117,12 @@ async function handlePaymentFailed(
         }
       }
 
-      return NextResponse.json({
-        status: "ok",
-        message: "Order cancelled",
-      });
+      // Clear the Redis pending-checkout key to unlock the cart immediately
+      try {
+        await redis.del(`cart:checkout_pending:${userId}`);
+      } catch {
+        /* best effort */
+      }
     }
   }
 
@@ -150,7 +170,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   const payment = (payload.payment as Record<string, unknown>) ?? {};
 
   // ── Handle events ───────────────────────────────────────────────────
-  if (eventType === "payment.succeeded") {
+  if (eventType === "payment.captured") {
     const paymentId = String(payment.id ?? "");
     const amount = Number(payment.amount ?? 0);
 
@@ -161,11 +181,14 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
     }
 
-    return handlePaymentSucceeded(paymentId, amount);
+    return handlePaymentCaptured(paymentId, amount);
   }
 
   if (eventType === "payment.failed") {
     const paymentId = String(payment.id ?? "");
+    const razorpayOrderId = String(
+      (payload.payment as Record<string, unknown>)?.order_id ?? ""
+    );
 
     if (!paymentId) {
       return NextResponse.json(
@@ -174,7 +197,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       );
     }
 
-    return handlePaymentFailed(paymentId);
+    return handlePaymentFailed(paymentId, razorpayOrderId || undefined);
   }
 
   // Silently acknowledge other events (Razorpay may send subscription
