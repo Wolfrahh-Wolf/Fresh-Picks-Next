@@ -20,6 +20,8 @@ export function validateEnv(): void {
     { key: "APP_URL", label: "APP_URL" },
     // Mailer — at least one provider must be configured
     { key: "MAILER_PROVIDER", label: "MAILER_PROVIDER" },
+    // Checkout — minimum order amount (rupees, default 100)
+    { key: "MINIMUM_ORDER_AMOUNT", label: "MINIMUM_ORDER_AMOUNT" },
   ];
 
   const missing: string[] = [];
