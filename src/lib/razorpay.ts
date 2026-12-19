@@ -1,0 +1,151 @@
+/**
+ * Razorpay SDK wrapper — server-side only.
+ *
+ * In production: requires RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET at init time.
+ * In test mode (NODE_ENV === "test"): delegates to src/lib/razorpay-stub.ts.
+ *
+ * SECURITY: All signatures use manual HMAC-SHA256 with timing-safe comparison.
+ */
+
+import crypto from "crypto";
+
+// ── Production SDK init (lazy) ────────────────────────────────────────────────
+
+interface RzpOrderResult {
+  id: string;
+  amount: number;
+  currency: string;
+}
+
+interface RazorpayClient {
+  order: {
+    create: (opts: Record<string, unknown>) => Promise<RzpOrderResult>;
+    fetch: (id: string) => Promise<RzpOrderResult>;
+  };
+}
+
+let rzpClient: RazorpayClient | null = null;
+
+function getRzpClient(): RazorpayClient {
+  if (rzpClient) return rzpClient;
+
+  const keyId = process.env.RAZORPAY_KEY_ID;
+  const keySecret = process.env.RAZORPAY_KEY_SECRET;
+
+  if (!keyId || !keySecret) {
+    throw new Error(
+      "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be set in production"
+    );
+  }
+
+  // eslint-disable-next-line @typescript-eslint/no-require-imports
+  const Razorpay = require("razorpay");
+  const client = new Razorpay({ key_id: keyId, key_secret: keySecret });
+
+  rzpClient = client as unknown as RazorpayClient;
+
+  return rzpClient;
+}
+
+// ── Create Order ──────────────────────────────────────────────────────────────
+
+export interface RazorpayOrderResult {
+  id: string;
+  amount: number;
+  currency: string;
+}
+
+export async function createOrder(
+  amount: number,
+  receipt: string,
+  notes: Record<string, string>
+): Promise<RazorpayOrderResult> {
+  if (process.env.NODE_ENV === "test") {
+    const stub = await import("./razorpay-stub");
+    return stub.createOrder(amount, receipt, notes) as RazorpayOrderResult;
+  }
+
+  const client = getRzpClient();
+  const order = await client.order.create({
+    amount,
+    currency: "INR",
+    receipt,
+    notes,
+  });
+
+  return {
+    id: String(order.id),
+    amount: Number(order.amount),
+    currency: String(order.currency),
+  };
+}
+
+// ── Verify Payment Signature ──────────────────────────────────────────────────
+
+export function verifySignature(
+  razorpayOrderId: string,
+  razorpayPaymentId: string,
+  razorpaySignature: string
+): boolean {
+  if (process.env.NODE_ENV === "test") {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const stub = require("./razorpay-stub");
+    return stub.verifySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
+  }
+
+  const keySecret = process.env.RAZORPAY_KEY_SECRET!;
+  const data = `${razorpayOrderId}|${razorpayPaymentId}`;
+  const expected = crypto
+    .createHmac("sha256", keySecret)
+    .update(data)
+    .digest("hex");
+
+  return crypto.timingSafeEqual(
+    Buffer.from(expected),
+    Buffer.from(razorpaySignature)
+  );
+}
+
+// ── Verify Webhook Signature ──────────────────────────────────────────────────
+
+export function verifyWebhookSignature(
+  rawBody: string,
+  signature: string
+): boolean {
+  if (process.env.NODE_ENV === "test") {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const stub = require("./razorpay-stub");
+    return stub.verifyWebhookSignature(rawBody, signature);
+  }
+
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET!;
+  const expected = crypto
+    .createHmac("sha256", webhookSecret)
+    .update(rawBody)
+    .digest("hex");
+
+  return crypto.timingSafeEqual(
+    Buffer.from(expected),
+    Buffer.from(signature)
+  );
+}
+
+// ── Fetch Order ───────────────────────────────────────────────────────────────
+
+export async function fetchOrder(
+  orderId: string
+): Promise<RazorpayOrderResult> {
+  if (process.env.NODE_ENV === "test") {
+    const stub = await import("./razorpay-stub");
+    return stub.fetchOrder(orderId) as RazorpayOrderResult;
+  }
+
+  const client = getRzpClient();
+  const order = await client.order.fetch(orderId);
+
+  return {
+    id: String(order.id),
+    amount: Number(order.amount),
+    currency: String(order.currency),
+  };
+}
