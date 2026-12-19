@@ -228,8 +228,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // ── Single Postgres transaction ─────────────────────────────────────
   try {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const orderResult = await (pool as any).transaction(async (tx: any) => {
+    const orderResult = await pool.begin(async (tx) => {
       // 1. Freebie injection
       const freebieTriggerAmount = Number(process.env.FREEBIE_TRIGGER_AMOUNT) || 500;
       const tiers = Math.floor(paidTotal / freebieTriggerAmount);
