@@ -11,6 +11,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 import pool from "@/db";
+import redis from "@/lib/redis";
+
+/** Replay protection window in seconds (matches WEBHOOK_REPLAY_WINDOW_SECONDS). */
+const REPLAY_WINDOW_SECONDS = 300;
 
 /**
  * Handle payment.captured — confirm or reconstruct the order.
@@ -31,7 +35,7 @@ async function handlePaymentCaptured(
   if (existingOrder.length > 0) {
     const orderTotal = Number(existingOrder[0].total_amount);
     const expectedPaise = Math.round(orderTotal * 100);
-    if (Math.abs(amount - expectedPaise) > 1) {
+    if (Math.abs(amount - expectedPaise) > 0) {
       // Amount mismatch — log for reconciliation but acknowledge
       return NextResponse.json({
         status: "ok",
@@ -136,6 +140,68 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // ── Read raw body (needed for HMAC verification) ────────────────────
   const rawBody = await req.text();
 
+  // ── Parse event payload early (for replay protection) ───────────────
+  let eventData: Record<string, unknown>;
+  try {
+    eventData = JSON.parse(rawBody);
+  } catch {
+    return NextResponse.json(
+      { status: "error", message: "Invalid payload" },
+      { status: 400 }
+    );
+  }
+
+  // ── Replay protection: timestamp + nonce dedup (before HMAC check) ──
+  const now = Math.floor(Date.now() / 1000);
+  const eventTs = Number(eventData.ts ?? 0);
+  const nonce = String(eventData.nonce ?? "");
+  const payloadObj = eventData.payload as Record<string, unknown> | undefined;
+  const paymentObj = payloadObj?.payment as Record<string, unknown> | undefined;
+  const eventId = String(
+    (paymentObj?.id as string | undefined) ??
+      (paymentObj?.order_id as string | undefined) ??
+      ""
+  );
+
+  // Validate timestamp is within the replay window
+  if (eventTs > 0) {
+    const ageSeconds = Math.abs(now - eventTs);
+    if (ageSeconds > REPLAY_WINDOW_SECONDS) {
+      return NextResponse.json(
+        {
+          status: "error",
+          message: "Webhook timestamp outside replay window",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
+  // Deduplicate by nonce via Redis SETNX
+  if (nonce) {
+    try {
+      const setnxResult = await redis.set(
+        `webhook_nonce:${nonce}`,
+        eventId,
+        "EX",
+        REPLAY_WINDOW_SECONDS
+      );
+      // SETNX returns "OK" (or 1) on success, null/falsy if key exists
+      if (!setnxResult) {
+        console.log(
+          `[Webhook] Replay detected — nonce "${nonce}" already processed (event: ${eventId})`
+        );
+        return NextResponse.json({
+          status: "ok",
+          message: "Event acknowledged",
+        });
+      }
+    } catch (err) {
+      // Redis unavailable — degrade gracefully (do not block webhooks)
+      console.error("[Webhook] Redis SETNX failed, continuing without nonce dedup:", err);
+    }
+  }
+
   // ── Verify webhook signature ────────────────────────────────────────
   const signature = req.headers.get("X-Razorpay-Signature") ?? "";
 
@@ -154,22 +220,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  // ── Parse event payload ─────────────────────────────────────────────
-  let eventData: Record<string, unknown>;
-  try {
-    eventData = JSON.parse(rawBody);
-  } catch {
-    return NextResponse.json(
-      { status: "error", message: "Invalid payload" },
-      { status: 400 }
-    );
-  }
-
+  // ── Handle events ───────────────────────────────────────────────────
   const eventType = (eventData.event as string) ?? "";
   const payload = (eventData.payload as Record<string, unknown>) ?? {};
   const payment = (payload.payment as Record<string, unknown>) ?? {};
 
-  // ── Handle events ───────────────────────────────────────────────────
   if (eventType === "payment.captured") {
     const paymentId = String(payment.id ?? "");
     const amount = Number(payment.amount ?? 0);
@@ -199,6 +254,9 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
     return handlePaymentFailed(paymentId, razorpayOrderId || undefined);
   }
+
+  // Log unknown event types for observability
+  console.log(`[Webhook] Unknown event type: ${eventType}`);
 
   // Silently acknowledge other events (Razorpay may send subscription
   // events, refunds, etc.)
