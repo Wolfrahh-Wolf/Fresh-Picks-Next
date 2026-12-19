@@ -27,7 +27,8 @@ function setEnv(env: Record<string, string>): void {
       key === "SESSION_HMAC_SECRET" ||
       key === "SESSION_TTL_HOURS" ||
       key === "APP_URL" ||
-      key === "FREEBIE_TRIGGER_AMOUNT"
+      key === "FREEBIE_TRIGGER_AMOUNT" ||
+      key === "MINIMUM_ORDER_AMOUNT"
     ) {
       delete process.env[key];
     }
@@ -53,6 +54,7 @@ beforeEach(() => {
     SESSION_TTL_HOURS: "4",
     APP_URL: "http://localhost:3000",
     FREEBIE_TRIGGER_AMOUNT: "500",
+    MINIMUM_ORDER_AMOUNT: "100",
   });
 });
 
@@ -74,6 +76,7 @@ describe("config validation", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
     });
 
     const { validateEnv } = await import("@/lib/config");
@@ -95,6 +98,7 @@ describe("config validation", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "invalid-provider",
     });
 
@@ -117,6 +121,7 @@ describe("config validation", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "smtp",
       SMTP_HOST: "smtp.example.com",
       SMTP_PORT: "587",
@@ -142,6 +147,7 @@ describe("config validation", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "resend",
       RESEND_API_KEY: "re_live_fake_key",
     });
@@ -163,6 +169,7 @@ describe("config validation", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "stub",
     });
 
@@ -185,6 +192,7 @@ describe("config validation", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "smtp",
       SMTP_HOST: "smtp.example.com",
       SMTP_PORT: "587",
@@ -210,6 +218,7 @@ describe("config validation", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "resend",
     });
     delete process.env.RESEND_API_KEY;
@@ -233,6 +242,7 @@ describe("mailer config", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "smtp",
       SMTP_HOST: "smtp.example.com",
       SMTP_PORT: "587",
@@ -264,6 +274,7 @@ describe("mailer config", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "smtp",
       SMTP_HOST: "smtp.example.com",
       SMTP_PORT: "465",
@@ -291,6 +302,7 @@ describe("mailer config", () => {
       SESSION_TTL_HOURS: "4",
       APP_URL: "http://localhost:3000",
       FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
       MAILER_PROVIDER: "resend",
       RESEND_API_KEY: "re_live_test_key",
     });
