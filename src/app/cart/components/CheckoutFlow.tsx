@@ -68,7 +68,7 @@ export default function CheckoutFlow({
   onError,
 }: CheckoutFlowProps) {
   void _paidTotal;
-  const [step, setStep] = useState<"slot" | "review" | "payment" | "verifying" | "confirmed">("slot");
+  const [step, setStep] = useState<"slot" | "payment" | "verifying" | "confirmed">("slot");
   const [selectedSlot, setSelectedSlot] = useState<string>("");
   const [orderId, setOrderId] = useState<string>("");
   const [orderTotal, setOrderTotal] = useState<number>(0);
@@ -136,6 +136,9 @@ export default function CheckoutFlow({
         return;
       }
 
+      // Show the payment step UI while Razorpay popup is open
+      setStep("payment");
+
       const options: Record<string, unknown> = {
         key: json.key_id ?? "",
         amount: json.amount,
@@ -188,6 +191,7 @@ export default function CheckoutFlow({
       const rzp = new razorpayInstance(options);
       rzp.open();
     } catch {
+      setStep("slot");
       onError("Failed to initiate payment. Please try again.");
     }
   }, [selectedSlot, loadRazorpay, onError, onConfirm]);
@@ -289,8 +293,8 @@ export default function CheckoutFlow({
     <div className="checkout-steps" style={{ marginTop: "2rem" }}>
       {/* Step indicator */}
       <div className="d-flex justify-content-center align-items-center mb-4" style={{ gap: "0.5rem" }}>
-        {["slot", "review", "payment", "verifying", "confirmed"].map((s, i) => {
-          const stepIndex = ["slot", "review", "payment", "verifying", "confirmed"].indexOf(step);
+        {["slot", "payment", "verifying", "confirmed"].map((s, i) => {
+          const stepIndex = ["slot", "payment", "verifying", "confirmed"].indexOf(step);
           const isActive = i <= stepIndex;
           return (
             <div key={s} className="d-flex align-items-center">
@@ -381,92 +385,7 @@ export default function CheckoutFlow({
         </div>
       )}
 
-      {/* Step 2: Review Order */}
-      {step === "review" && (
-        <div>
-          <h4 style={{ color: "var(--text-primary)", marginBottom: "1.5rem" }}>Review Your Order</h4>
-
-          <div
-            className="card mb-3"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-color)",
-              borderRadius: "12px",
-            }}
-          >
-            <div className="card-body p-3">
-              <h6 style={{ color: "var(--text-primary)" }}>Delivery Slot: {selectedSlot}</h6>
-              {slotData && (
-                <div style={{ color: "var(--text-muted)" }}>
-                  Amount: <strong style={{ color: "var(--accent-light)" }}>₹{(slotData.amount / 100).toFixed(2)}</strong>
-                </div>
-              )}
-            </div>
-          </div>
-
-          <div
-            className="card mb-3"
-            style={{
-              backgroundColor: "var(--bg-surface)",
-              borderColor: "var(--border-color)",
-              borderRadius: "12px",
-            }}
-          >
-            <div className="card-body p-3">
-              <h6 style={{ color: "var(--text-primary)", marginBottom: "1rem" }}>Items ({items.length})</h6>
-              {items.map((item) => (
-                <div
-                  key={item.item_id}
-                  className="d-flex justify-content-between align-items-center mb-2"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  <span>
-                    {item.name} — {item.qty_g}g
-                    {item.is_free && <span style={{ color: "var(--success)", fontWeight: "600" }}> (FREE)</span>}
-                  </span>
-                  <span>₹{item.item_total.toFixed(2)}</span>
-                </div>
-              ))}
-              <hr style={{ borderColor: "var(--border-color)" }} />
-              <div className="d-flex justify-content-between" style={{ color: "var(--text-primary)" }}>
-                <strong>Total</strong>
-                <strong style={{ color: "var(--accent-light)" }}>₹{total.toFixed(2)}</strong>
-              </div>
-            </div>
-          </div>
-
-          <div className="d-flex gap-3 justify-content-center">
-            <button
-              className="btn px-4 py-2"
-              onClick={() => setStep("slot")}
-              style={{
-                backgroundColor: "var(--bg-elevated)",
-                color: "var(--text-primary)",
-                borderRadius: "8px",
-                border: "1px solid var(--border-color)",
-              }}
-            >
-              Back
-            </button>
-            <button
-              className="btn px-5 py-2"
-              onClick={openCheckout}
-              style={{
-                backgroundColor: "var(--accent)",
-                color: "#fff",
-                borderRadius: "8px",
-                fontWeight: "600",
-                fontSize: "1.1rem",
-                border: "none",
-              }}
-            >
-              Pay ₹{(slotData?.amount ?? total * 100) / 100}
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Step 3: Payment In Progress */}
+      {/* Step 2: Payment In Progress */}
       {step === "payment" && (
         <div className="text-center py-5">
           <div className="checkout-spinner mx-auto mb-3" style={{ width: "48px", height: "48px" }} />
@@ -475,7 +394,7 @@ export default function CheckoutFlow({
         </div>
       )}
 
-      {/* Step 4: Verifying */}
+      {/* Step 3: Verifying */}
       {step === "verifying" && (
         <div className="text-center py-5">
           <div className="checkout-spinner mx-auto mb-3" style={{ width: "48px", height: "48px" }} />
