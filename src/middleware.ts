@@ -39,6 +39,7 @@ export function middleware(req: NextRequest) {
     "/api/auth/verify-otp",
     "/api/health",
     "/api/mailer",
+    "/api/webhook/razorpay",
     "/product_images",
   ];
 
