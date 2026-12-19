@@ -8,7 +8,7 @@
  *
  * Client-side validation before submission to POST /api/auth/reset/confirm.
  */
-import { Link } from "next/link";
+import Link from "next/link";
 
 export const metadata = {
   title: "Reset Password — FreshPicks",

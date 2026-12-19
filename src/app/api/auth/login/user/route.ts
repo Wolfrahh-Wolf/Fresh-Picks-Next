@@ -14,6 +14,7 @@ import { verifyPassword } from "@/lib/auth";
 import redis from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
+import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
 
 // ── Rate limiter (Redis-backed) ────────────────────────────────────────
 

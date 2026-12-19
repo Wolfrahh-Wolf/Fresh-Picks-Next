@@ -5,7 +5,7 @@
  * and renders empty/loading/success states.
  */
 
-import { Link } from "next/link";
+import Link from "next/link";
 import { cookies } from "next/headers";
 import CartEmptyState from "./components/CartEmptyState";
 import CartProgress from "./components/CartProgress";

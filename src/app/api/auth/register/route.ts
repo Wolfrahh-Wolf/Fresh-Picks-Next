@@ -10,6 +10,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
+import { hashPassword } from "@/lib/auth";
 import redis from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
