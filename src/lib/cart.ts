@@ -48,6 +48,101 @@ export class CartService {
    * - paid_total = sum of non-free item_total
    * - freebie block = { applicable, trigger_amount, paid_total }
    */
+  // ── A2: Upsert cart item ─────────────────────────────────────────────
+
+  /**
+   * INSERT a cart item or UPDATE its quantity if it already exists.
+   * Throws if the product does not exist in the products table.
+   */
+  async upsertItem(userId: string, itemId: string, qtyG: number): Promise<void> {
+    // Verify product exists first
+    const productRow = await pool`SELECT veg_id FROM products WHERE veg_id = ${itemId}`;
+    if (productRow.length === 0) {
+      throw new Error(`Product not found: ${itemId}`);
+    }
+
+    await pool`
+      INSERT INTO cart_items (item_id, user_id, name, qty_g, price_per_1000g)
+      SELECT p.veg_id, ${userId}, p.name, ${qtyG}, p.price_per_1000g
+      FROM products p
+      WHERE p.veg_id = ${itemId}
+      ON CONFLICT (user_id, item_id) DO UPDATE SET
+        qty_g = EXCLUDED.qty_g,
+        name = EXCLUDED.name,
+        price_per_1000g = EXCLUDED.price_per_1000g
+    `;
+  }
+
+  // ── A3: Update item quantity ─────────────────────────────────────────
+
+  /**
+   * Update qty_g for an existing cart item.
+   * Throws if the item is not in the user's cart.
+   */
+  async updateItemQty(userId: string, itemId: string, qtyG: number): Promise<void> {
+    const result = await pool`
+      UPDATE cart_items SET qty_g = ${qtyG}
+      WHERE user_id = ${userId} AND item_id = ${itemId}
+    `;
+
+    const count = (result as unknown as { count: number }).count;
+    if (count === 0) {
+      throw new Error(`Item ${itemId} not found in cart for user ${userId}`);
+    }
+  }
+
+  // ── A4: Remove cart item ─────────────────────────────────────────────
+
+  /**
+   * Remove an item from the user's cart.
+   * Throws if the item is not in the cart.
+   */
+  async removeItem(userId: string, itemId: string): Promise<void> {
+    const result = await pool`
+      DELETE FROM cart_items WHERE user_id = ${userId} AND item_id = ${itemId}
+    `;
+
+    const count = (result as unknown as { count: number }).count;
+    if (count === 0) {
+      throw new Error(`Item ${itemId} not found in cart for user ${userId}`);
+    }
+  }
+
+  // ── A5: Check pending checkout flag ──────────────────────────────────
+
+  /**
+   * Returns true if a checkout is pending for this user (Redis key exists).
+   * Fail open: returns false if Redis is unavailable.
+   */
+  async isCheckoutPending(userId: string): Promise<boolean> {
+    try {
+      const redisClient = await import("@/lib/redis").then((m) => m.default);
+      const key = `cart:checkout_pending:${userId}`;
+      const result = await redisClient.get(key);
+      return result !== null;
+    } catch {
+      // Fail open — Redis down means cart remains usable
+      return false;
+    }
+  }
+
+  // ── A6: Paid total helper ────────────────────────────────────────────
+
+  /**
+   * Return the sum of item_total for non-free items only.
+   */
+  getPaidTotal(items: CartItem[]): number {
+    return items.filter((item) => !item.is_free).reduce((sum, item) => sum + item.item_total, 0);
+  }
+
+  /**
+   * Fetch a user's cart items with live product prices.
+   *
+   * - item_total = round2(qty_g / 1000 × live_price)
+   * - total = sum of all item_total
+   * - paid_total = sum of non-free item_total
+   * - freebie block = { applicable, trigger_amount, paid_total }
+   */
   async getCartItems(userId: string): Promise<GetCartItemsResult> {
     try {
       const rows = await pool`
