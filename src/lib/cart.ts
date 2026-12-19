@@ -136,7 +136,9 @@ export class CartService {
    * Return the sum of item_total for non-free items only.
    */
   getPaidTotal(items: CartItem[]): number {
-    return items.filter((item) => !item.is_free).reduce((sum, item) => sum + item.item_total, 0);
+    return round2(
+      items.filter((item) => !item.is_free).reduce((sum, item) => sum + item.item_total, 0),
+    );
   }
 
   /**
