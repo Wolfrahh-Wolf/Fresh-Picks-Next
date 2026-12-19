@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/auth/login/user
  *
  * Covers:
@@ -30,7 +30,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
 });
 
@@ -48,7 +48,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 400 when username is missing", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
       ),
     }));
@@ -80,7 +80,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 400 when password is missing", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
       ),
     }));
@@ -114,7 +114,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 401 for invalid credentials (wrong password)", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             // Return a dummy user so the flow reaches verifyPassword
             return [{
@@ -170,7 +170,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 401 for unknown user with anti-enumeration (always calls bcrypt)", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return []; // No user found
           }
@@ -223,7 +223,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 200 on successful login", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return [{
               user_id: "U1001",
@@ -282,7 +282,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 429 when rate limit exceeded", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
       ),
     }));
@@ -329,7 +329,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 503 when Redis is unavailable", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
       ),
     }));
@@ -372,7 +372,7 @@ describe("POST /api/auth/login/user", () => {
   it("returns 429 with retry_after field when rate limited", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
       ),
     }));
@@ -411,3 +411,7 @@ describe("POST /api/auth/login/user", () => {
     expect(json.retry_after).toBe(900);
   });
 });
+
+
+
+

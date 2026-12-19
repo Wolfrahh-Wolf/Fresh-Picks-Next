@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for CacheService (src/lib/cache.ts)
  *
  * Covers:
@@ -45,7 +45,7 @@ describe("CacheService", () => {
   });
 
   beforeEach(async () => {
-    const mod = await import("@/lib/cache");
+    const _mod = await import("@/lib/cache");
     service = new CacheService();
   });
 
@@ -376,3 +376,5 @@ describe("CacheService", () => {
     expect(true).toBe(true); // validated via setex mock
   });
 });
+
+

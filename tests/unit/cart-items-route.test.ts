@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/cart/items
  *
  * Covers:
@@ -32,7 +32,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
 });
 
@@ -301,3 +301,4 @@ describe("POST /api/cart/items", () => {
     expect(json.message).toBe("Product not found: V9999");
   });
 });
+

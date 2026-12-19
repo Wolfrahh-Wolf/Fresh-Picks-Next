@@ -8,13 +8,14 @@
  * - getSessionTtlHours: valid/missing/invalid
  */
 
-import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
+import { describe, it, expect, afterEach, vi } from "vitest";
 
 // We need to import after setting env vars, so we re-import per test.
 
 function setupEnv(overrides: Record<string, string>) {
   // Start from a clean base
   process.env = {
+    NODE_ENV: "test",
     POSTGRES_HOST: "localhost",
     POSTGRES_PORT: "5432",
     POSTGRES_USER: "test",
@@ -32,7 +33,7 @@ function setupEnv(overrides: Record<string, string>) {
     MINIMUM_ORDER_AMOUNT: "100",
     FREEBIE_TRIGGER_AMOUNT: "500",
     ...overrides,
-  };
+  } as NodeJS.ProcessEnv;
 }
 
 describe("Config Validation", () => {

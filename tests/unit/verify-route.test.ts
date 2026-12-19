@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/checkout/verify
  *
  * Covers:
@@ -36,7 +36,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
   process.env.FREEBIE_TRIGGER_AMOUNT = "50000";
   process.env.MINIMUM_ORDER_AMOUNT = "500";
@@ -48,9 +48,9 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function makeDbRows(rows: Record<string, unknown>[]) {
+function _makeDbRows(rows: Record<string, unknown>[]) {
   return Object.assign(
-    async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+    async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
       // Simulate which query is being executed based on the template string
       const query = strings[0] || "";
       if (query.includes("otp_verifications") || query.includes("order")) {
@@ -334,7 +334,7 @@ describe("POST /api/checkout/verify", () => {
     }));
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("razorpay_payment_id")) {
             return [{ order_id: "ORD001", total_amount: 10000 }];
           }
@@ -382,7 +382,7 @@ describe("POST /api/checkout/verify", () => {
   it("returns 200 on successful payment verification", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           const query = strings[0] || "";
           if (query.includes("otp_verifications") || query.includes("insert into orders")) {
             return [{ lastId: 9999 }];
@@ -493,7 +493,7 @@ describe("POST /api/checkout/verify", () => {
   it("returns 400 when stock is insufficient", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           const query = strings[0] || "";
           if (query.includes("inventory") || query.includes("stock")) {
             return [{ veg_id: "V1001", stock_available: 0 }];
@@ -544,3 +544,7 @@ describe("POST /api/checkout/verify", () => {
     expect(json.message).toBe("Item out of stock");
   });
 });
+
+
+
+

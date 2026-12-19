@@ -1,0 +1,95 @@
+﻿import { test, expect } from "@playwright/test";
+
+/**
+ * E2E tests for authentication flow.
+ *
+ * Auth state is pre-loaded by the "setup" Playwright project (auth.setup.ts)
+ * which forges a valid session cookie matching the app's session format.
+ * These tests navigate directly to protected pages.
+ *
+ * Tests:
+ * - Dashboard navigation
+ * - Shop page access
+ * - Profile page access
+ * - Logout
+ * - Unauthenticated redirect
+ */
+
+test.describe("Auth", () => {
+  test("should see dashboard content after login", async ({ page }) => {
+    await page.goto("http://localhost:3000/dashboard");
+
+    // Verify key dashboard elements are present.
+    await expect(
+      page.getByRole("heading", { name: /dashboard/i, level: 2 })
+    ).toBeVisible({ timeout: 10_000 });
+
+    // The logout button should be present.
+    await expect(page.getByRole("button", { name: /logout/i })).toBeVisible();
+
+    // Profile link should be visible.
+    await expect(page.getByRole("link", { name: /profile/i })).toBeVisible();
+
+    // Shop link should be visible.
+    await expect(page.getByRole("link", { name: /shop/i })).toBeVisible();
+  });
+
+  test("should navigate to the shop page from dashboard", async ({
+    page,
+  }) => {
+    await page.goto("http://localhost:3000/dashboard");
+
+    // Click the shop link.
+    await page.getByRole("link", { name: /shop/i }).first().click();
+
+    // Should land on the shop page.
+    await expect(page).toHaveURL(/\/shop/);
+
+    // The shop page should show product listings.
+    await expect(
+      page.getByRole("heading", { name: /shop/i, level: 2 })
+    ).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("should navigate to the profile page", async ({ page }) => {
+    await page.goto("http://localhost:3000/dashboard");
+    await page.getByRole("link", { name: /profile/i }).click();
+
+    await expect(page).toHaveURL(/\/profile/);
+
+    // Profile page should show the user's name and email.
+    await expect(
+      page.getByRole("heading", { name: /my profile/i })
+    ).toBeVisible({ timeout: 10_000 });
+  });
+
+  test("should log out successfully", async ({ page }) => {
+    await page.goto("http://localhost:3000/dashboard");
+    await expect(page).toHaveURL(/\/dashboard/);
+
+    // Click the logout button.
+    await page.getByRole("button", { name: /logout/i }).click();
+
+    // After logout, should be redirected to the login page.
+    await expect(page).toHaveURL(/\/login/, { timeout: 10_000 });
+  });
+
+  test("should redirect to login when accessing dashboard without auth", async ({
+    page,
+  }) => {
+    // Create a new browser context without any saved auth state.
+    const browser = page.context().browser();
+    if (!browser) {
+      throw new Error("Browser context has no browser — skipping unauthenticated test");
+    }
+    const newContext = await browser.newContext();
+    const newPage = await newContext.newPage();
+
+    await newPage.goto("http://localhost:3000/dashboard");
+
+    // Should redirect to the login page.
+    await expect(newPage).toHaveURL(/\/login/, { timeout: 10_000 });
+
+    await newContext.close();
+  });
+});

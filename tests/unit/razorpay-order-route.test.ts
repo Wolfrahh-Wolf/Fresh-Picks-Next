@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/checkout/razorpay-order
  *
  * Covers:
@@ -30,7 +30,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
   process.env.MINIMUM_ORDER_AMOUNT = "500";
 });
@@ -327,3 +327,4 @@ describe("POST /api/checkout/razorpay-order", () => {
     expect(res.status).toBe(200);
   });
 });
+

@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/auth/change-password
  *
  * Covers:
@@ -36,7 +36,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
 });
 
@@ -48,7 +48,7 @@ afterEach(() => {
 
 function mockPoolForSession(sessionVersion: number) {
   return Object.assign(
-    async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+    async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
       if (strings[0]?.includes("SELECT")) {
         return [{ password: "$2b$12$currenthash", session_version: sessionVersion }];
       }
@@ -307,7 +307,7 @@ describe("POST /api/auth/change-password", () => {
   it("returns 400 when OTP not found", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
             return [{ password: "$2b$12$currenthash", session_version: 0 }];
           }
@@ -356,7 +356,7 @@ describe("POST /api/auth/change-password", () => {
   it("returns 400 when OTP expired", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
             return [{ password: "$2b$12$currenthash", session_version: 0 }];
           }
@@ -416,7 +416,7 @@ describe("POST /api/auth/change-password", () => {
   it("returns 400 when OTP is wrong", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
             return [{ password: "$2b$12$currenthash", session_version: 0 }];
           }
@@ -478,7 +478,7 @@ describe("POST /api/auth/change-password", () => {
   it("returns 200 on successful password change", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
             return [{ password: "$2b$12$currenthash", session_version: 0 }];
           }
@@ -537,3 +537,7 @@ describe("POST /api/auth/change-password", () => {
     expect(json.message).toBe("Password changed successfully");
   });
 });
+
+
+
+

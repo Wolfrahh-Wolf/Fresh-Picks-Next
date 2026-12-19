@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for CartService (src/lib/cart.ts)
  *
  * Covers:
@@ -31,7 +31,7 @@ afterEach(() => {
 function mockPool(rows: unknown[] | (() => unknown[])) {
   const data = typeof rows === "function" ? rows : rows;
   return Object.assign(
-    async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+    async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
       return typeof data === "function" ? data() : data;
     },
     { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -120,7 +120,7 @@ describe("CartService", () => {
   it("handles DB error gracefully", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           throw new Error("connection refused");
         },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -143,7 +143,7 @@ describe("CartService", () => {
   it("inserts new cart item", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("products")) {
             return [{ veg_id: "V1001" }];
           }
@@ -162,7 +162,7 @@ describe("CartService", () => {
   it("updates existing cart item quantity", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("products")) {
             return [{ veg_id: "V1001" }];
           }
@@ -181,7 +181,7 @@ describe("CartService", () => {
   it("throws when product does not exist", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return [];
         },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -199,7 +199,7 @@ describe("CartService", () => {
   it("updates quantity for existing item", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return { count: 1 };
         },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -215,7 +215,7 @@ describe("CartService", () => {
   it("throws when item not in cart", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return { count: 0 };
         },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -235,7 +235,7 @@ describe("CartService", () => {
   it("removes item from cart", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return { count: 1 };
         },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -251,7 +251,7 @@ describe("CartService", () => {
   it("throws when item not in cart", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return { count: 0 };
         },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -351,3 +351,6 @@ describe("CartService", () => {
     expect(cartService.getPaidTotal([])).toBe(0);
   });
 });
+
+
+

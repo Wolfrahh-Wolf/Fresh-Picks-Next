@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/webhook/razorpay
  *
  * Covers:
@@ -41,7 +41,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "test";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "test", writable: true, configurable: true });
   process.env.RAZORPAY_KEY_SECRET = "test_secret";
   process.env.RAZORPAY_WEBHOOK_SECRET = "webhook_secret";
 });
@@ -304,7 +304,7 @@ describe("POST /api/webhook/razorpay", () => {
     }));
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           // Already linked order
           return [{ order_id: "ORD001", total_amount: 100 }];
         },
@@ -345,7 +345,7 @@ describe("POST /api/webhook/razorpay", () => {
     }));
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           // No existing order found
           return [];
         },
@@ -419,7 +419,7 @@ describe("POST /api/webhook/razorpay", () => {
     }));
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("razorpay_payment_id")) {
             return [{
               order_id: "ORD001",
@@ -479,7 +479,7 @@ describe("POST /api/webhook/razorpay", () => {
     }));
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return []; // No order found
         },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -550,7 +550,7 @@ describe("POST /api/webhook/razorpay", () => {
     }));
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("razorpay_payment_id")) {
             return []; // No match by payment_id
           }
@@ -598,7 +598,7 @@ describe("POST /api/webhook/razorpay", () => {
     const updateSpy = vi.fn();
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return [{
               order_id: "ORD003",
@@ -647,7 +647,7 @@ describe("POST /api/webhook/razorpay", () => {
     }));
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("razorpay_payment_id")) {
             return [{
               order_id: "ORD_FREE",
@@ -768,3 +768,7 @@ describe("POST /api/webhook/razorpay", () => {
     expect(json.status).toBe("ok");
   });
 });
+
+
+
+

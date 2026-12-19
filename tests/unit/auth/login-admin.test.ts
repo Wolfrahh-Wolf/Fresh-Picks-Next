@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/auth/login/admin
  *
  * Covers:
@@ -26,7 +26,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
 });
 
 afterEach(() => {
@@ -39,7 +39,7 @@ describe("POST /api/auth/login/admin", () => {
   beforeEach(() => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
         { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
       ),
     }));
@@ -97,7 +97,7 @@ describe("POST /api/auth/login/admin", () => {
   it("returns 401 for unknown admin user (anti-enumeration)", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return []; // no admin found
           }
@@ -126,7 +126,7 @@ describe("POST /api/auth/login/admin", () => {
   it("returns 401 for wrong admin password", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return [{
               admin_id: "A1001",
@@ -159,7 +159,7 @@ describe("POST /api/auth/login/admin", () => {
   it("returns 200 on successful admin login", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return [{
               admin_id: "A1001",
@@ -231,3 +231,8 @@ describe("POST /api/auth/login/admin", () => {
     expect(res.headers.get("Retry-After")).toBe("600");
   });
 });
+
+
+
+
+

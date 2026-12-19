@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/auth/register
  *
  * Covers:
@@ -19,7 +19,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
   process.env.FREEBIE_TRIGGER_AMOUNT = "500";
   process.env.MINIMUM_ORDER_AMOUNT = "500";
@@ -139,14 +139,14 @@ describe("POST /api/auth/register", () => {
     }));
 
     // Re-import to pick up the mock
-    const { POST: FreshPOST } = await import("@/app/api/auth/register/route");
+    const { POST: _freshPost } = await import("@/app/api/auth/register/route");
 
     // Reset the module cache
     vi.resetModules();
 
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.startsWith("SELECT")) {
             return [{ exists: true }];
           }
@@ -181,7 +181,7 @@ describe("POST /api/auth/register", () => {
     // The pool call will be for INSERT, so return empty array (no SELECT results)
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return [];
         },
         mockPool
@@ -240,7 +240,7 @@ describe("POST /api/auth/register", () => {
   it("returns 429 when rate limit exceeded (3 sends/hour)", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return [];
           }
@@ -295,7 +295,7 @@ describe("POST /api/auth/register", () => {
   it("returns 503 when Redis is unavailable", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return [];
           }
@@ -344,3 +344,6 @@ describe("POST /api/auth/register", () => {
     expect(json.message).toBe("Service temporarily unavailable");
   });
 });
+
+
+

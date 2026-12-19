@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Unit tests for POST /api/auth/verify-otp
  *
  * Covers:
@@ -32,7 +32,7 @@ const originalEnv = { ...process.env };
 
 beforeEach(() => {
   vi.useFakeTimers();
-  process.env.NODE_ENV = "development";
+  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
 });
 
 afterEach(() => {
@@ -43,7 +43,7 @@ afterEach(() => {
 
 function mockPoolReturns(rows: unknown[]) {
   return Object.assign(
-    async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+    async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
       return rows;
     },
     { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
@@ -150,7 +150,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 400 when OTP is expired", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return [{
             id: 1,
             otp_hash: "hash",
@@ -191,7 +191,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 429 when too many attempts", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           return [{
             id: 1,
             otp_hash: "hash",
@@ -232,7 +232,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 400 for wrong OTP code", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT")) {
             return [{
               id: 1,
@@ -279,7 +279,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 200 for successful login verification", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
             return [{
               id: 1,
@@ -340,7 +340,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 200 for successful register flow verification", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
             return [{
               id: 1,
@@ -390,7 +390,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 403 for role mismatch (request user, flow admin)", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
             return [{
               id: 1,
@@ -437,7 +437,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 404 when register flow user not found by email", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
             return [{
               id: 1,
@@ -482,7 +482,7 @@ describe("POST /api/auth/verify-otp", () => {
   it("returns 404 when account deleted after OTP created", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(
-        async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
             return [{
               id: 1,
@@ -524,3 +524,7 @@ describe("POST /api/auth/verify-otp", () => {
     expect(json.message).toBe("Account not found.");
   });
 });
+
+
+
+
