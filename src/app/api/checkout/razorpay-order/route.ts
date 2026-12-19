@@ -93,7 +93,8 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       slot: deliverySlot,
       project: "FreshPicks",
     });
-  } catch {
+  } catch (err) {
+    console.error('[Razorpay] Order creation failed:', err instanceof Error ? err.message : String(err));
     return NextResponse.json(
       {
         status: "ERROR",
