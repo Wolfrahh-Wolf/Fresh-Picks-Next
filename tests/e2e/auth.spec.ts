@@ -58,9 +58,10 @@ test.describe("Auth", () => {
 
     await expect(page).toHaveURL(/\/profile/);
 
-    // Profile page should show the user's name and email.
+    // The profile page renders an exact "Profile" heading (h2). The
+    // "Edit Profile" heading only exists once edit mode is open.
     await expect(
-      page.getByRole("heading", { name: /my profile/i })
+      page.getByRole("heading", { name: "Profile", exact: true })
     ).toBeVisible({ timeout: 10_000 });
   });
 
