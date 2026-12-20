@@ -146,11 +146,13 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/db", () => ({
-      default: {
-        begin: vi.fn(),
-        on: vi.fn(),
-        end: vi.fn(),
-      },
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+          // No linked order — reconciliation path
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
     }));
     vi.doMock("@/lib/redis", () => ({
       default: {
@@ -185,11 +187,13 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/db", () => ({
-      default: {
-        begin: vi.fn(),
-        on: vi.fn(),
-        end: vi.fn(),
-      },
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+          // No linked order — reconciliation path
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
     }));
     vi.doMock("@/lib/redis", () => ({
       default: {
@@ -254,11 +258,13 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/db", () => ({
-      default: {
-        begin: vi.fn(),
-        on: vi.fn(),
-        end: vi.fn(),
-      },
+      default: Object.assign(
+        async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+          // No linked order — reconciliation path
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
     }));
     vi.doMock("@/lib/redis", () => ({
       default: {

@@ -127,7 +127,9 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456" }, "");
+    // Leading ":" → empty client token → hits the "Invalid flow cookie"
+    // branch (an empty cookie value is treated as missing instead).
+    const req = makeVerifyRequest({ otp: "123456" }, ":2099-12-31T23:59:59Z");
     const res = await POST(req);
 
     expect(res.status).toBe(400);
@@ -367,7 +369,10 @@ describe("POST /api/auth/verify-otp", () => {
               recipient: "newuser@example.com",
             }];
           }
-          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+          // Matches both the register user lookup and the session_version
+          // query (the latter interpolates the table name, so "users" never
+          // appears in strings[0]).
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("session_version")) {
             return [{ user_id: "U1001", session_version: 0 }];
           }
           return [];
