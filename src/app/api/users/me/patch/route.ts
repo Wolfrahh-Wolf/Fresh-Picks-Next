@@ -68,7 +68,7 @@ export async function PATCH(req: NextRequest) {
     }
 
     // Build update set — only include provided fields
-    const updates: { field: string; value: unknown }[] = [];
+    const updates: { field: string; value: string }[] = [];
 
     if (fullName !== undefined) {
       updates.push({ field: "full_name", value: fullName });
@@ -90,24 +90,33 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    // Build SET clause using postgres.js tagged template literals
-    // Column names are whitelisted (no user input in them)
-    // Values are parameterized via the template literal
+    // Build SET clause. Column names are whitelisted (fixed list above, no
+    // user input), so they may be interpolated into the SQL text; every
+    // value must stay a bound $n parameter.
     const setClauses: string[] = [];
-    const values: unknown[] = [];
+    const values: string[] = [];
 
     for (const update of updates) {
       setClauses.push(`"${update.field}" = $${values.length + 1}`);
       values.push(update.value);
     }
 
-    // Construct final query string
-    const setClauseStr = setClauses.join(", ");
-    const finalClause = `${setClauseStr}, session_version = session_version + 1`;
+    // NOTE: session_version is deliberately NOT bumped here. Per
+    // SECURITY.md (Session model / S3) and API-CONTRACTS.md, it is bumped
+    // only on login, password change, and password reset. Bumping it on a
+    // profile update invalidated the caller's own cookie — the client's
+    // post-save refresh of /api/users/me would 401 and the profile page
+    // would bounce the user to /login.
+    const setClause = setClauses.join(", ");
+    const queryParams = [...values, subject_id];
+    const query = `UPDATE users SET ${setClause} WHERE user_id = $${queryParams.length}`;
 
-    // Execute using raw SQL with pool.unsafe() or tagged template
-    // Since column names are whitelisted, we can safely interpolate them
-    await pool`UPDATE users SET ${finalClause} WHERE user_id = ${subject_id}`;
+    // NOTE: postgres.js tagged templates bind interpolated strings as $n
+    // parameter VALUES — they are never inlined as SQL. A dynamic SET
+    // clause therefore has to go through pool.unsafe() with explicit $n
+    // bindings (values remain parameterized; only whitelisted column
+    // names are interpolated).
+    await pool.unsafe(query, queryParams);
 
     return NextResponse.json(
       { status: "SUCCESS", message: "Profile updated" },
