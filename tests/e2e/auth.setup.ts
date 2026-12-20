@@ -74,11 +74,23 @@ function forgeSessionCookie(
 export const test = base.extend({
   context: async ({ context }, use) => {
     // Get the user's user_id from the DB.
-    // session_version is not in the DB yet (schema behind on migrations), default to 0.
     const userIdResult = await db`SELECT user_id FROM users WHERE username = 'e2e-test-user' LIMIT 1`;
     const userIdRows = userIdResult as unknown as Array<{ user_id: string }>;
     const userId = userIdRows[0]?.user_id ?? "e2e-test-user";
-    const sessionVersion = 0;
+
+    // Forge the cookie with the account's CURRENT session_version so
+    // version-checking routes (/api/users/me, patch, password) accept it.
+    // A hardcoded 0 goes stale whenever the DB version moves (e.g. a
+    // login or password-change flow bumps it).
+    let sessionVersion = 0;
+    try {
+      const versionResult = await db`SELECT session_version FROM users WHERE user_id = ${userId}`;
+      const versionRows = versionResult as unknown as Array<{ session_version: number }>;
+      const v = versionRows[0]?.session_version;
+      if (typeof v === "number") sessionVersion = v;
+    } catch {
+      // Column may not exist in older/dev schemas — fall back to 0.
+    }
 
     const sessionCookie = forgeSessionCookie(userId, sessionVersion);
 
