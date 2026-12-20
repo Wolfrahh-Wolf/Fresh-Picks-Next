@@ -29,10 +29,10 @@ test.describe("Auth", () => {
     await expect(page.getByRole("button", { name: /logout/i })).toBeVisible();
 
     // Profile link should be visible.
-    await expect(page.getByRole("link", { name: /profile/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /profile/i }).first()).toBeVisible();
 
     // Shop link should be visible.
-    await expect(page.getByRole("link", { name: /shop/i })).toBeVisible();
+    await expect(page.getByRole("link", { name: /shop/i }).first()).toBeVisible();
   });
 
   test("should navigate to the shop page from dashboard", async ({
@@ -54,7 +54,7 @@ test.describe("Auth", () => {
 
   test("should navigate to the profile page", async ({ page }) => {
     await page.goto("http://localhost:3000/dashboard");
-    await page.getByRole("link", { name: /profile/i }).click();
+    await page.getByRole("link", { name: /profile/i }).first().click();
 
     await expect(page).toHaveURL(/\/profile/);
 
