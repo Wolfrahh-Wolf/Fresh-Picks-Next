@@ -234,8 +234,9 @@ export async function POST(req: NextRequest) {
 
     response.headers.set("Set-Cookie", sessionCookie);
 
-    // Clear flow cookie on success
-    response.headers.set(
+    // Clear flow cookie on success — append, not set: set() would replace
+    // the session cookie header set above.
+    response.headers.append(
       "Set-Cookie",
       "fp_flow=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
     );
