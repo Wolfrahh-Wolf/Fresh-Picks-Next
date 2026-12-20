@@ -51,6 +51,7 @@ describe("POST /api/auth/login/user", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn(),
       default: { connect: vi.fn(), get: vi.fn(), setex: vi.fn(), incr: vi.fn(), del: vi.fn(), ttl: vi.fn(), expire: vi.fn(), ping: vi.fn() },
     }));
     vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(true) }));
@@ -83,6 +84,7 @@ describe("POST /api/auth/login/user", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn(),
       default: { connect: vi.fn(), get: vi.fn(), setex: vi.fn(), incr: vi.fn(), del: vi.fn(), ttl: vi.fn(), expire: vi.fn(), ping: vi.fn() },
     }));
     vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(true) }));
@@ -129,6 +131,7 @@ describe("POST /api/auth/login/user", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -179,6 +182,7 @@ describe("POST /api/auth/login/user", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -237,6 +241,7 @@ describe("POST /api/auth/login/user", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -286,6 +291,7 @@ describe("POST /api/auth/login/user", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue("5"), // max attempts reached
@@ -333,6 +339,7 @@ describe("POST /api/auth/login/user", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         get: vi.fn(),
@@ -376,6 +383,7 @@ describe("POST /api/auth/login/user", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue("5"),

@@ -68,6 +68,7 @@ describe("POST /api/checkout/razorpay-order", () => {
       },
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
       },
@@ -95,6 +96,7 @@ describe("POST /api/checkout/razorpay-order", () => {
       },
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
       },
@@ -211,6 +213,7 @@ describe("POST /api/checkout/razorpay-order", () => {
       }));
 
       vi.doMock("@/lib/redis", () => ({
+        ensureConnected: vi.fn().mockResolvedValue(undefined),
         default: {
           set: vi.fn().mockResolvedValue("OK"),
         },
@@ -290,6 +293,7 @@ describe("POST /api/checkout/razorpay-order", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
       },
@@ -337,6 +341,7 @@ describe("POST /api/checkout/razorpay-order", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
       },

@@ -177,6 +177,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -212,6 +213,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -249,6 +251,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue("1"), // key exists → rate limited
@@ -286,6 +289,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -337,6 +341,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -393,6 +398,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -453,6 +459,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -516,6 +523,7 @@ describe("POST /api/auth/change-password", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),

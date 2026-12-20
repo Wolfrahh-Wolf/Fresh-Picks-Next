@@ -26,6 +26,7 @@ describe("Rate Limiting Service", () => {
 
   it("allows first request and sets TTL", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: vi.fn().mockResolvedValue(1),
@@ -48,6 +49,7 @@ describe("Rate Limiting Service", () => {
 
   it("allows request within limit", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: vi.fn().mockResolvedValue(3),
@@ -68,6 +70,7 @@ describe("Rate Limiting Service", () => {
 
   it("denies request when limit exceeded", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: vi.fn().mockResolvedValue(6), // max is 5
@@ -90,6 +93,7 @@ describe("Rate Limiting Service", () => {
 
   it("returns temporary=true when Redis is down", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         incr: vi.fn(),
@@ -113,6 +117,7 @@ describe("Rate Limiting Service", () => {
   it("creates correct key format for user login", async () => {
     const incrMock = vi.fn().mockResolvedValue(1);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: incrMock,
@@ -132,6 +137,7 @@ describe("Rate Limiting Service", () => {
   it("creates correct key format for admin login", async () => {
     const incrMock = vi.fn().mockResolvedValue(1);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: incrMock,
@@ -151,6 +157,7 @@ describe("Rate Limiting Service", () => {
   it("handles missing IP address", async () => {
     const incrMock = vi.fn().mockResolvedValue(1);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: incrMock,
@@ -172,6 +179,7 @@ describe("Rate Limiting Service", () => {
   it("creates correct key for OTP send", async () => {
     const incrMock = vi.fn().mockResolvedValue(1);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: incrMock,
@@ -191,6 +199,7 @@ describe("Rate Limiting Service", () => {
   it("lowercases email in key", async () => {
     const incrMock = vi.fn().mockResolvedValue(1);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: incrMock,
@@ -223,6 +232,7 @@ describe("Rate Limiting Service", () => {
   it("creates correct key for password reset", async () => {
     const incrMock = vi.fn().mockResolvedValue(1);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         incr: incrMock,
@@ -244,6 +254,7 @@ describe("Rate Limiting Service", () => {
   it("resets a specific rate limit key", async () => {
     const delMock = vi.fn().mockResolvedValue(1);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         del: delMock,
@@ -261,6 +272,7 @@ describe("Rate Limiting Service", () => {
 
   it("handles Redis error gracefully during reset", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         del: vi.fn(),
@@ -278,6 +290,7 @@ describe("Rate Limiting Service", () => {
 
   it("returns temporary=true with 300s retry for Redis failure", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("timeout")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("timeout")),
         incr: vi.fn(),

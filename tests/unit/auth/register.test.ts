@@ -155,6 +155,7 @@ describe("POST /api/auth/register", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn(),
       default: { connect: vi.fn(), get: vi.fn().mockResolvedValue(null), setex: vi.fn(), incr: vi.fn(), del: vi.fn(), ttl: vi.fn(), expire: vi.fn(), ping: vi.fn() },
     }));
 
@@ -187,6 +188,7 @@ describe("POST /api/auth/register", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -250,6 +252,7 @@ describe("POST /api/auth/register", () => {
 
     // Redis returns existing counter at max (3), so rate limited
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue("3"), // already 3 sends
@@ -304,6 +307,7 @@ describe("POST /api/auth/register", () => {
     }));
 
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         get: vi.fn(),

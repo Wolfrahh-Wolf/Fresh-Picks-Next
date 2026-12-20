@@ -301,6 +301,7 @@ describe("CartService", () => {
   it("returns true when checkout pending key exists in Redis", async () => {
     vi.doMock("@/db", () => ({ default: { begin: vi.fn(), on: vi.fn(), end: vi.fn() } }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue("1"),
@@ -317,6 +318,7 @@ describe("CartService", () => {
   it("returns false when checkout pending key does not exist", async () => {
     vi.doMock("@/db", () => ({ default: { begin: vi.fn(), on: vi.fn(), end: vi.fn() } }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -333,6 +335,7 @@ describe("CartService", () => {
   it("returns false when Redis is unavailable (fail open)", async () => {
     vi.doMock("@/db", () => ({ default: { begin: vi.fn(), on: vi.fn(), end: vi.fn() } }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         get: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),

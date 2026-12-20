@@ -29,6 +29,7 @@ describe("CacheService", () => {
 
   beforeEach(() => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -54,6 +55,7 @@ describe("CacheService", () => {
   it("returns parsed value on cache hit", async () => {
     const mockValue = JSON.stringify({ name: "Tomato", price: 40 });
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(mockValue),
@@ -75,6 +77,7 @@ describe("CacheService", () => {
 
   it("returns null on cache miss", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
@@ -97,6 +100,7 @@ describe("CacheService", () => {
   it("returns null and logs error on Redis error", async () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         get: vi.fn(),
@@ -123,6 +127,7 @@ describe("CacheService", () => {
   it("sets value with TTL on success", async () => {
     const setexMock = vi.fn().mockResolvedValue("OK");
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn(),
@@ -149,6 +154,7 @@ describe("CacheService", () => {
   it("no-ops on Redis error", async () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         get: vi.fn(),
@@ -175,6 +181,7 @@ describe("CacheService", () => {
     const scanMock = vi.fn().mockResolvedValue(["0", ["cat:products:V1001", "cat:products:V1002"]]);
     const delMock = vi.fn().mockResolvedValue(2);
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn(),
@@ -197,6 +204,7 @@ describe("CacheService", () => {
 
   it("handles empty scan results", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn(),
@@ -217,6 +225,7 @@ describe("CacheService", () => {
   it("handles Redis error gracefully", async () => {
     const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         get: vi.fn(),
@@ -243,6 +252,7 @@ describe("CacheService", () => {
 
   it("invalidates all catalog keys", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn(),
@@ -266,6 +276,7 @@ describe("CacheService", () => {
 
   it("returns true when Redis responds PONG", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         ping: vi.fn().mockResolvedValue("PONG"),
@@ -282,6 +293,7 @@ describe("CacheService", () => {
 
   it("returns false when Redis is unavailable", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         ping: vi.fn(),
@@ -318,6 +330,7 @@ describe("CacheService", () => {
 
   it("supports public product cache key", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         setex: vi.fn().mockResolvedValue("OK"),
@@ -338,6 +351,7 @@ describe("CacheService", () => {
 
   it("supports admin inventory cache key", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         setex: vi.fn().mockResolvedValue("OK"),
@@ -358,6 +372,7 @@ describe("CacheService", () => {
 
   it("supports specific product detail key", async () => {
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         setex: vi.fn().mockResolvedValue("OK"),

@@ -42,6 +42,7 @@ describe("POST /api/auth/login/admin", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),

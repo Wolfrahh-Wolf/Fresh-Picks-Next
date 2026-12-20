@@ -96,6 +96,7 @@ describe("POST /api/checkout/verify", () => {
       parseSession: vi.fn().mockReturnValue({ valid: false }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: { get: vi.fn() },
     }));
 
@@ -118,6 +119,7 @@ describe("POST /api/checkout/verify", () => {
       parseSession: vi.fn().mockReturnValue({ valid: false, reason: "expired" }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: { get: vi.fn() },
     }));
 
@@ -145,6 +147,7 @@ describe("POST /api/checkout/verify", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: { get: vi.fn().mockResolvedValue(null) },
     }));
 
@@ -171,6 +174,7 @@ describe("POST /api/checkout/verify", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: { get: vi.fn().mockResolvedValue(null) },
     }));
 
@@ -197,6 +201,7 @@ describe("POST /api/checkout/verify", () => {
       }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: { get: vi.fn().mockResolvedValue(null) },
     }));
 
@@ -228,6 +233,7 @@ describe("POST /api/checkout/verify", () => {
       verifySignature: vi.fn().mockReturnValue(false),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         get: vi.fn().mockResolvedValue(
           JSON.stringify({
@@ -284,6 +290,7 @@ describe("POST /api/checkout/verify", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         get: vi.fn().mockResolvedValue(
           JSON.stringify({
@@ -329,6 +336,7 @@ describe("POST /api/checkout/verify", () => {
       fetchOrder: vi.fn(),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         get: vi.fn().mockResolvedValue(null),
       },
@@ -377,6 +385,7 @@ describe("POST /api/checkout/verify", () => {
       verifySignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         get: vi.fn().mockResolvedValue(
           JSON.stringify({
@@ -450,6 +459,7 @@ describe("POST /api/checkout/verify", () => {
       fetchOrder: vi.fn().mockResolvedValue({ id: "test_order_123", amount: 10000, currency: "INR" }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         get: vi.fn().mockResolvedValue(
           JSON.stringify({
@@ -521,6 +531,7 @@ describe("POST /api/checkout/verify", () => {
       verifySignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         get: vi.fn().mockResolvedValue(
           JSON.stringify({
@@ -591,6 +602,7 @@ describe("POST /api/checkout/verify", () => {
       fetchOrder: vi.fn().mockResolvedValue({ id: "test_order_123", amount: 10000, currency: "INR" }),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         get: vi.fn().mockResolvedValue(
           JSON.stringify({

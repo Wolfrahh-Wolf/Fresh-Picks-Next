@@ -155,6 +155,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -196,6 +197,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -226,6 +228,7 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         // SETNX returns falsy → nonce already exists → replay detected
         set: vi.fn().mockResolvedValue(null),
@@ -267,6 +270,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
         del: vi.fn(),
@@ -316,6 +320,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -357,6 +362,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -389,6 +395,7 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -450,6 +457,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn().mockResolvedValue(1),
@@ -490,6 +498,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -522,6 +531,7 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -571,6 +581,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn().mockResolvedValue(1),
@@ -617,6 +628,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn().mockResolvedValue(1),
@@ -675,6 +687,7 @@ describe("POST /api/webhook/razorpay", () => {
       ),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn().mockResolvedValue(1),
@@ -706,6 +719,7 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
@@ -746,6 +760,7 @@ describe("POST /api/webhook/razorpay", () => {
       verifyWebhookSignature: vi.fn().mockReturnValue(true),
     }));
     vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         set: vi.fn().mockResolvedValue("OK"),
         del: vi.fn(),
