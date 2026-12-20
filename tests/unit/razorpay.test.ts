@@ -11,28 +11,26 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 
-const originalEnv = { ...process.env };
-
 beforeEach(() => {
   vi.useFakeTimers();
   vi.resetModules();
 });
 
 afterEach(() => {
-  process.env = originalEnv;
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 function setupTestEnv() {
-  Object.defineProperty(process.env, "NODE_ENV", { value: "test", writable: true, configurable: true });
+  vi.stubEnv("NODE_ENV", "test");
   process.env.RAZORPAY_KEY_ID = "test_key";
   process.env.RAZORPAY_KEY_SECRET = "test_secret";
   process.env.RAZORPAY_WEBHOOK_SECRET = "webhook_secret";
 }
 
 function setupProdEnv() {
-  Object.defineProperty(process.env, "NODE_ENV", { value: "production", writable: true, configurable: true });
+  vi.stubEnv("NODE_ENV", "production");
   process.env.RAZORPAY_KEY_ID = "test_key";
   process.env.RAZORPAY_KEY_SECRET = "test_secret";
   process.env.RAZORPAY_WEBHOOK_SECRET = "webhook_secret";
@@ -158,14 +156,14 @@ describe("Razorpay SDK wrapper", () => {
     setupProdEnv();
     process.env.RAZORPAY_KEY_SECRET = "test_secret";
     // Clear NODE_ENV to not use stub path
-    Object.defineProperty(process.env, "NODE_ENV", { value: "production", writable: true, configurable: true });
+    vi.stubEnv("NODE_ENV", "production");
 
     vi.resetModules();
     const { createOrder: _createOrder } = await import("@/lib/razorpay");
 
     // Remove the key ID
     delete process.env.RAZORPAY_KEY_ID;
-    Object.defineProperty(process.env, "NODE_ENV", { value: "production", writable: true, configurable: true });
+    vi.stubEnv("NODE_ENV", "production");
 
     vi.resetModules();
 
@@ -193,7 +191,7 @@ describe("Razorpay SDK wrapper", () => {
     // In production, verifySignature uses crypto.createHmac
     // This test just validates the function signature works
     vi.resetModules();
-    Object.defineProperty(process.env, "NODE_ENV", { value: "production", writable: true, configurable: true });
+    vi.stubEnv("NODE_ENV", "production");
     process.env.RAZORPAY_KEY_SECRET = "test_secret_key";
 
     // Import fresh
@@ -207,7 +205,7 @@ describe("Razorpay SDK wrapper", () => {
 
   it("handles verifyWebhookSignature in production", async () => {
     vi.resetModules();
-    Object.defineProperty(process.env, "NODE_ENV", { value: "production", writable: true, configurable: true });
+    vi.stubEnv("NODE_ENV", "production");
     process.env.RAZORPAY_WEBHOOK_SECRET = "webhook_secret";
 
     const mod = await import("@/lib/razorpay");

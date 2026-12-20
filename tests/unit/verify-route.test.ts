@@ -32,18 +32,16 @@ function makeVerifyRequest(
   } as unknown as NextRequest;
 }
 
-const originalEnv = { ...process.env };
-
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
+  vi.stubEnv("NODE_ENV", "development");
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
   process.env.FREEBIE_TRIGGER_AMOUNT = "50000";
   process.env.MINIMUM_ORDER_AMOUNT = "500";
 });
 
 afterEach(() => {
-  process.env = originalEnv;
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

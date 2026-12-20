@@ -26,16 +26,14 @@ function makeLoginRequest(body: Record<string, unknown>, headers: Record<string,
 
 // ── Setup ──────────────────────────────────────────────────────────────────
 
-const originalEnv = { ...process.env };
-
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
+  vi.stubEnv("NODE_ENV", "development");
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
 });
 
 afterEach(() => {
-  process.env = originalEnv;
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

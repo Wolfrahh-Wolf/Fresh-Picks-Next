@@ -37,17 +37,15 @@ function makeWebhookRequest(
   } as unknown as NextRequest;
 }
 
-const originalEnv = { ...process.env };
-
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.defineProperty(process.env, "NODE_ENV", { value: "test", writable: true, configurable: true });
+  vi.stubEnv("NODE_ENV", "test");
   process.env.RAZORPAY_KEY_SECRET = "test_secret";
   process.env.RAZORPAY_WEBHOOK_SECRET = "webhook_secret";
 });
 
 afterEach(() => {
-  process.env = originalEnv;
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });

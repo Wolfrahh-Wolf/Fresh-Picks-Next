@@ -28,15 +28,13 @@ function makeVerifyRequest(body: Record<string, unknown>, flowCookie: string | u
   } as unknown as NextRequest;
 }
 
-const originalEnv = { ...process.env };
-
 beforeEach(() => {
   vi.useFakeTimers();
-  Object.defineProperty(process.env, "NODE_ENV", { value: "development", writable: true, configurable: true });
+  vi.stubEnv("NODE_ENV", "development");
 });
 
 afterEach(() => {
-  process.env = originalEnv;
+  vi.unstubAllEnvs();
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
