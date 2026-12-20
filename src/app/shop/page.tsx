@@ -15,7 +15,7 @@ import { redirect } from "next/navigation";
 import ShopPageClient from "@/components/ShopPageClient";
 import type { Product } from "@/components/ShopPageClient";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE || "";
+const API_BASE = process.env.NEXT_PUBLIC_API_BASE || process.env.APP_URL || "";
 
 export default async function ShopPage() {
   // ── Fetch products ──────────────────────────────────────────
@@ -40,8 +40,9 @@ export default async function ShopPage() {
         products = productsData.products;
       }
     }
-  } catch {
+  } catch (err) {
     // Network error — render empty grid, client handles it
+    console.error("[Shop] Failed to fetch products:", err);
   }
 
   // ── Fetch cart state (for progress bar initial value) ───────
