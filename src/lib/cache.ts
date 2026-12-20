@@ -13,7 +13,7 @@
  *   e.g. cat:products:public, cat:inventory:admin, cat:products:V1001
  */
 
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 
 // ── TTL configuration ──────────────────────────────────────────
 
@@ -31,7 +31,7 @@ export class CacheService {
 
   async get<T>(key: string): Promise<T | null> {
     try {
-      await redis.connect();
+      await ensureConnected();
       const raw = await redis.get(key);
       if (raw === null) return null;
       return JSON.parse(raw) as T;
@@ -45,7 +45,7 @@ export class CacheService {
 
   async set(key: string, value: unknown, ttlSeconds: number): Promise<void> {
     try {
-      await redis.connect();
+      await ensureConnected();
       const serialized = JSON.stringify(value);
       await redis.setex(key, ttlSeconds, serialized);
     } catch (err) {
@@ -58,7 +58,7 @@ export class CacheService {
 
   async invalidate(pattern: string): Promise<void> {
     try {
-      await redis.connect();
+      await ensureConnected();
       // Use SCAN instead of KEYS to avoid blocking the server
       const keys: string[] = [];
       let cursor = 0;
@@ -90,7 +90,7 @@ export class CacheService {
 
   async health(): Promise<boolean> {
     try {
-      await redis.connect();
+      await ensureConnected();
       const result = await redis.ping();
       return result === "PONG";
     } catch {

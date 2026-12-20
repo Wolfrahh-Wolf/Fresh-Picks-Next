@@ -12,7 +12,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 import { sendEmail } from "@/lib/mailer";
 import { passwordResetTemplate } from "@/lib/email-templates";
 import crypto from "crypto";
@@ -31,7 +31,7 @@ async function checkRateLimit(email: string): Promise<boolean> {
   const ttlSeconds = 60 * 60; // 1 hour
 
   try {
-    await redis.connect();
+    await ensureConnected();
     const existing = await redis.get(key);
     if (existing) {
       return false; // rate limited

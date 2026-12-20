@@ -17,7 +17,7 @@ import { cookies } from "next/headers";
 import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
 import { verifyOtpCode, isOtpExpired } from "@/lib/otp";
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 import { parseSession } from "@/lib/session";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -38,7 +38,7 @@ async function checkRateLimit(
   const ttlSeconds = 60 * 60; // 1 hour
 
   try {
-    await redis.connect();
+    await ensureConnected();
     const existing = await redis.get(key);
     if (existing) {
       return { allowed: false };

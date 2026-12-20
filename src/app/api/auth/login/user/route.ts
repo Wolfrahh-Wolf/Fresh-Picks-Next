@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
 import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
@@ -28,7 +28,7 @@ async function checkRateLimit(key: string): Promise<{ allowed: boolean }> {
   const maxAttempts = 5;
 
   try {
-    await redis.connect();
+    await ensureConnected();
 
     // Check if key exists
     const existing = await redis.get(key);

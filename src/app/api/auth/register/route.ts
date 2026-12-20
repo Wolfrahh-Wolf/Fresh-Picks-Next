@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { hashPassword } from "@/lib/auth";
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
 import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
@@ -39,7 +39,7 @@ async function checkSendLimit(email: string): Promise<boolean> {
   const maxSends = 3;
 
   try {
-    await redis.connect();
+    await ensureConnected();
 
     const existing = await redis.get(key);
     if (existing) {

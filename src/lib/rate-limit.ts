@@ -11,7 +11,7 @@
  * Uses the existing `redis` default export from `@/lib/redis`.
  */
 
-import redis from "./redis";
+import redis, { ensureConnected } from "./redis";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -36,7 +36,7 @@ async function checkWindowCounter(
   windowMs: number
 ): Promise<RateLimitResult> {
   try {
-    await redis.connect();
+    await ensureConnected();
 
     const current = await redis.incr(key);
     if (current === 1) {
@@ -69,7 +69,7 @@ async function checkWindowCounter(
  */
 async function resetRateLimit(key: string): Promise<void> {
   try {
-    await redis.connect();
+    await ensureConnected();
     await redis.del(key);
   } catch {
     // If Redis is down, the resend itself will fail closed
