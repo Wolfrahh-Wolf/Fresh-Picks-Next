@@ -18,10 +18,25 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { NextRequest } from "next/server";
 
+// The route reads the session via next/headers cookies() (Next 16 async API),
+// which throws outside a request scope — mock it and feed the token under
+// test through a mutable holder set by makeChangePasswordRequest.
+const cookieToken = vi.hoisted(() => ({ value: undefined as string | undefined }));
+
+vi.mock("next/headers", () => ({
+  cookies: vi.fn(async () => ({
+    get: (name: string) =>
+      name === "fp_session" && cookieToken.value !== undefined
+        ? { value: cookieToken.value }
+        : undefined,
+  })),
+}));
+
 function makeChangePasswordRequest(
   body: Record<string, unknown>,
   sessionToken: string | undefined
 ) {
+  cookieToken.value = sessionToken;
   return {
     json: vi.fn().mockResolvedValue(body),
     headers: new Map(),
