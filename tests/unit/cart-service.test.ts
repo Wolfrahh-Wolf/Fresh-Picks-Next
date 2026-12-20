@@ -178,6 +178,36 @@ describe("CartService", () => {
     await expect(svc.upsertItem("U1001", "V1001", 1000)).resolves.toBeUndefined();
   });
 
+  // Regression: the live dev DB was created without the is_free column
+  // DEFAULT (schema.ts / 0001_baseline.sql define DEFAULT FALSE), so the
+  // INSERT must write is_free explicitly or Postgres raises
+  // 23502 "null value in column is_free violates not-null constraint".
+  it("writes is_free explicitly in the upsert INSERT", async () => {
+    const sqlTexts: string[] = [];
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          sqlTexts.push(strings.join("?"));
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("products")) {
+            return [{ veg_id: "V1001" }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.resetModules();
+    const { cartService: svc } = await import("@/lib/cart");
+
+    await svc.upsertItem("U1001", "V1001", 500);
+
+    const insertSql = sqlTexts.find((s) => s.includes("INSERT INTO cart_items"));
+    expect(insertSql).toBeDefined();
+    expect(insertSql).toContain("is_free");
+    expect(insertSql).toContain("FALSE");
+  });
+
   it("throws when product does not exist", async () => {
     vi.doMock("@/db", () => ({
       default: Object.assign(

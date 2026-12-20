@@ -65,9 +65,14 @@ export class CartService {
       throw new Error(`Product not found: ${itemId}`);
     }
 
+    // is_free is written explicitly: the live dev database was created
+    // without the column DEFAULT that src/db/schema.ts and
+    // migrations/0001_baseline.sql define (`DEFAULT FALSE`), so relying on
+    // the default would violate the NOT NULL constraint (SQLSTATE 23502).
+    // Cart rows added by a user are never free at insert time.
     await pool`
-      INSERT INTO cart_items (item_id, user_id, name, qty_g, price_per_1000g)
-      SELECT p.veg_id, ${userId}, p.name, ${qtyG}, p.price_per_1000g
+      INSERT INTO cart_items (item_id, user_id, name, qty_g, price_per_1000g, is_free)
+      SELECT p.veg_id, ${userId}, p.name, ${qtyG}, p.price_per_1000g, FALSE
       FROM products p
       WHERE p.veg_id = ${itemId}
       ON CONFLICT (user_id, item_id) DO UPDATE SET
