@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { addToCart } from "./shop-helpers";
 
 /**
  * E2E tests for the Catalog module (shop page + cart).
@@ -12,24 +13,6 @@ import { test, expect } from "./fixtures";
  * - Update quantity in cart
  * - Empty cart error on checkout
  */
-
-/**
- * Helper: Navigate to shop, wait for products, and add the first available item.
- * Returns a promise that resolves when the toast notification appears.
- */
-async function addToCart(page: import("@playwright/test").Page) {
-  await page.goto("http://localhost:3000/shop");
-  await expect(page.locator("#productGrid")).toBeVisible({ timeout: 10_000 });
-
-  const firstAddBtn = page
-    .locator('button:has-text("Add to Cart"):not([disabled])')
-    .first();
-  await expect(firstAddBtn).toBeVisible({ timeout: 5_000 });
-  await firstAddBtn.click();
-
-  // Wait for toast notification
-  await expect(page.locator("#cartToast")).toBeVisible({ timeout: 5_000 });
-}
 
 test.describe("Catalog", () => {
   test("should browse products on the shop page", async ({ page }) => {
@@ -125,13 +108,23 @@ test.describe("Catalog", () => {
     // Wait for cart items to render
     await expect(page.locator(".cart-item-row")).toBeVisible({ timeout: 5_000 });
 
+    // Quantity display: inside the stepper the quantity is a
+    // <span class="fw-bold">, while the line total is a
+    // <div class="fw-bold"> — scoping to the span avoids a strict-mode
+    // collision between the two.
+    const qtyDisplay = page
+      .locator(".cart-item-row")
+      .first()
+      .locator("span.fw-bold");
+    await expect(qtyDisplay).toContainText(/\d+g/, { timeout: 5_000 });
+    const qtyBefore = await qtyDisplay.textContent();
+
     // Click the increment button
     const incrementBtn = page.locator("button[aria-label='Increase quantity']").first();
     await incrementBtn.click();
 
-    // Quantity should increase (the span shows the quantity)
-    const qtyDisplay = page.locator(".cart-item-row").first().locator(".fw-bold");
-    await expect(qtyDisplay).toContainText(/\d+g/);
+    // Quantity should increase.
+    await expect(qtyDisplay).not.toHaveText(qtyBefore ?? "");
   });
 
   test("should show checkout button when cart has items", async ({ page }) => {

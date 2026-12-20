@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { addToCart } from "./shop-helpers";
 
 /**
  * E2E tests for the Checkout module.
@@ -12,15 +13,10 @@ import { test, expect } from "./fixtures";
  */
 
 /**
- * Helper: Add an item to cart, navigate to cart page, and return.
+ * Helper: Add an item to cart (shared flow), navigate to cart page.
  */
 async function addItemToCartAndGoToCart(page: import("@playwright/test").Page) {
-  await page.goto("http://localhost:3000/shop");
-  await expect(page.locator("#productGrid")).toBeVisible({ timeout: 10_000 });
-
-  const firstAddBtn = page.locator('button:has-text("Add to Cart"):not([disabled])').first();
-  await firstAddBtn.click();
-  await expect(page.locator("#cartToast")).toBeVisible({ timeout: 5_000 });
+  await addToCart(page);
 
   await page.getByRole("link", { name: /View Cart/i }).click();
   await expect(page).toHaveURL(/\/cart/);
@@ -39,10 +35,11 @@ test.describe("Checkout", () => {
       timeout: 10_000,
     });
 
-    // Three slot cards should be visible
-    await expect(page.getByText("Morning")).toBeVisible();
-    await expect(page.getByText("Afternoon")).toBeVisible();
-    await expect(page.getByText("Evening")).toBeVisible();
+    // Three slot cards should be visible. Scoped to the heading role (the
+    // labels are h6 elements) so nested ancestors cannot also match.
+    await expect(page.getByRole("heading", { name: "Morning", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Afternoon", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Evening", exact: true })).toBeVisible();
   });
 
   test("should select a slot and enable checkout button", async ({ page }) => {
@@ -51,12 +48,20 @@ test.describe("Checkout", () => {
     // Click "Proceed to Checkout"
     await page.getByRole("button", { name: /Proceed to Checkout/i }).click();
 
-    // "Proceed to Checkout" button should be disabled initially (no slot selected)
-    const proceedBtn = page.getByRole("button", { name: /Proceed to Checkout/i });
+    // "Proceed to Checkout" button should be disabled initially (no slot
+    // selected). The inline flow renders its own Proceed button below the
+    // cart summary's button (which stays mounted), so scope to the last
+    // match — the flow's button — while the flow is open.
+    const proceedBtn = page.getByRole("button", { name: /Proceed to Checkout/i }).last();
     await expect(proceedBtn).toBeDisabled();
 
-    // Select the Morning slot
-    const morningSlot = page.getByText("Morning").first();
+    // Select the Morning slot. The card is a role="button" carrying
+    // aria-pressed; the h6 label itself has no such attribute.
+    const morningSlot = page.getByRole("button", { name: /morning/i });
+    // Center vertically so the sticky navbar cannot overlap the click point.
+    await morningSlot.evaluate((el) => {
+      el.scrollIntoView({ block: "center", inline: "nearest" });
+    });
     await morningSlot.click();
 
     // "Proceed to Checkout" button should now be enabled
@@ -78,6 +83,22 @@ test.describe("Checkout", () => {
   });
 
   test("should show empty cart message when cart is empty", async ({ page }) => {
+    // The shared E2E user's cart may still hold items added by earlier
+    // tests (the catalog/checkout specs add to cart and never remove).
+    // Clear any leftovers through the API so the empty-cart assertion is
+    // deterministic regardless of execution order.
+    const cartRes = await page.request.get("/api/cart");
+    expect(cartRes.ok()).toBeTruthy();
+    const cartData = (await cartRes.json()) as {
+      items?: Array<{ item_id: string }>;
+    };
+    for (const item of cartData.items ?? []) {
+      const delRes = await page.request.delete(
+        `/api/cart/items/${item.item_id}`
+      );
+      expect(delRes.ok()).toBeTruthy();
+    }
+
     // Navigate to cart without any items
     await page.goto("http://localhost:3000/cart");
 
