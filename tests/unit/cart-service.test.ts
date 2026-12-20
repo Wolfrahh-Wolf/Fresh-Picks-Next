@@ -305,7 +305,7 @@ describe("CartService", () => {
     vi.doMock("@/lib/redis", () => ({
       default: {
         connect: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
-        get: vi.fn(),
+        get: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
       },
     }));
 

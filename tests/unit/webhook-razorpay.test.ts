@@ -29,7 +29,7 @@ function makeWebhookRequest(
     text: vi.fn().mockResolvedValue(JSON.stringify(body)),
     headers: new Map(
       signature
-        ? [["x-razorpay-signature", signature]]
+        ? [["X-Razorpay-Signature", signature]]
         : []
     ),
     cookies: vi.fn().mockReturnValue({ get: vi.fn().mockReturnValue(undefined) }),
@@ -56,7 +56,7 @@ describe("POST /api/webhook/razorpay", () => {
   it("returns 400 for invalid JSON payload", async () => {
     const mockReq = {
       text: vi.fn().mockResolvedValue("not-json-at-all"),
-      headers: new Map([["x-razorpay-signature", "sig"]]),
+      headers: new Map([["X-Razorpay-Signature", "sig"]]),
       cookies: vi.fn().mockReturnValue({ get: vi.fn().mockReturnValue(undefined) }),
       nextUrl: { pathname: "/api/webhook/razorpay" },
     } as unknown as NextRequest;

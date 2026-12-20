@@ -254,7 +254,9 @@ describe("Rate Limiting Service", () => {
     const { resetRateLimitKey } = await import("@/lib/rate-limit");
 
     resetRateLimitKey("rl:login:user:test:127.0.0.1");
-    expect(delMock).toHaveBeenCalled();
+    // resetRateLimitKey is fire-and-forget (void resetRateLimit(key)) —
+    // wait for the async Redis DEL to be issued.
+    await vi.waitFor(() => expect(delMock).toHaveBeenCalled());
   });
 
   it("handles Redis error gracefully during reset", async () => {

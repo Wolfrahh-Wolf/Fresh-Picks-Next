@@ -233,7 +233,7 @@ describe("CacheService", () => {
 
     await expect(svc.invalidate("cat:*")).resolves.toBeUndefined();
     expect(consoleSpy).toHaveBeenCalledWith(
-      "CacheService INVALIDATE cat:*",
+      "CacheService INVALIDATE cat:*:",
       expect.anything()
     );
     consoleSpy.mockRestore();
