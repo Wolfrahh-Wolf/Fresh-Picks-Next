@@ -81,9 +81,9 @@ test.describe("Checkout", () => {
     // Navigate to cart without any items
     await page.goto("http://localhost:3000/cart");
 
-    // Empty cart message should be visible
+    // Empty cart message should be visible (CartEmptyState heading)
     await expect(
-      page.getByText(/Your cart is empty/i)
+      page.getByRole("heading", { name: /your cart is empty/i })
     ).toBeVisible({ timeout: 10_000 });
 
     // "Proceed to Checkout" button should not be visible

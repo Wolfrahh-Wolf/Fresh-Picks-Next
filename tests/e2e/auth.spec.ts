@@ -19,9 +19,10 @@ test.describe("Auth", () => {
   test("should see dashboard content after login", async ({ page }) => {
     await page.goto("http://localhost:3000/dashboard");
 
-    // Verify key dashboard elements are present.
+    // Verify key dashboard elements are present. The dashboard renders a
+    // personalized welcome heading ("Hey, <name>! 👋") once loaded.
     await expect(
-      page.getByRole("heading", { name: /dashboard/i, level: 2 })
+      page.getByRole("heading", { name: /hey,/i })
     ).toBeVisible({ timeout: 10_000 });
 
     // The logout button should be present.
@@ -45,9 +46,9 @@ test.describe("Auth", () => {
     // Should land on the shop page.
     await expect(page).toHaveURL(/\/shop/);
 
-    // The shop page should show product listings.
+    // The shop page should show product listings ("Fresh Vegetables" heading).
     await expect(
-      page.getByRole("heading", { name: /shop/i, level: 2 })
+      page.getByRole("heading", { name: /fresh vegetables/i })
     ).toBeVisible({ timeout: 10_000 });
   });
 
@@ -83,6 +84,9 @@ test.describe("Auth", () => {
       throw new Error("Browser context has no browser — skipping unauthenticated test");
     }
     const newContext = await browser.newContext();
+    // Defensive: ensure no session cookies leak into this context so the
+    // unauthenticated redirect assertion is meaningful.
+    await newContext.clearCookies();
     const newPage = await newContext.newPage();
 
     await newPage.goto("http://localhost:3000/dashboard");
