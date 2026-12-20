@@ -99,9 +99,10 @@ test.describe("Profile", () => {
     // Should navigate to dashboard
     await expect(page).toHaveURL(/\/dashboard/, { timeout: 10_000 });
 
-    // Verify dashboard content
+    // Verify dashboard content — the dashboard renders h4/h5 headings only
+    // (welcome heading "Hey, <name>!"), no h2.
     await expect(
-      page.getByRole("heading", { name: /dashboard/i, level: 2 })
+      page.getByRole("heading", { name: /hey,/i })
     ).toBeVisible({ timeout: 10_000 });
   });
 

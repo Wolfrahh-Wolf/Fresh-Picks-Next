@@ -107,9 +107,11 @@ test.describe("Catalog", () => {
     const removeBtn = page.locator("button[aria-label*='Remove']").first();
     await removeBtn.click();
 
-    // Wait for cart to update — either empty or fewer items
+    // Wait for cart to update — either empty or fewer items. Scoped to the
+    // heading role: the empty state repeats the message in a <p>, which
+    // would trip strict mode (E2E-4 class).
     await expect(
-      page.getByText(/Your cart is empty|Your Cart/i)
+      page.getByRole("heading", { name: /your cart is empty|your cart/i })
     ).toBeVisible({ timeout: 10_000 });
   });
 
