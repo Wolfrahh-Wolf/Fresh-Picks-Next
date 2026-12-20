@@ -212,7 +212,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     );
   }
 
-  const isValid = verifyWebhookSignature(rawBody, signature);
+  const isValid = await verifyWebhookSignature(rawBody, signature);
   if (!isValid) {
     return NextResponse.json(
       { status: "error", message: "Invalid signature" },

@@ -124,7 +124,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   }
 
   // ── Verify Razorpay signature ───────────────────────────────────────
-  const isValid = verifySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
+  const isValid = await verifySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
   if (!isValid) {
     return NextResponse.json(
       { status: "ERROR", message: "Payment verification failed - invalid signature" },

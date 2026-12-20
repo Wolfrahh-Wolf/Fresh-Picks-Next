@@ -95,14 +95,13 @@ export async function createOrder(
 
 // ── Verify Payment Signature ──────────────────────────────────────────────────
 
-export function verifySignature(
+export async function verifySignature(
   razorpayOrderId: string,
   razorpayPaymentId: string,
   razorpaySignature: string
-): boolean {
+): Promise<boolean> {
   if (process.env.NODE_ENV === "test") {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const stub = require("./razorpay-stub");
+    const stub = await import("./razorpay-stub");
     return stub.verifySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
   }
 
@@ -121,13 +120,12 @@ export function verifySignature(
 
 // ── Verify Webhook Signature ──────────────────────────────────────────────────
 
-export function verifyWebhookSignature(
+export async function verifyWebhookSignature(
   rawBody: string,
   signature: string
-): boolean {
+): Promise<boolean> {
   if (process.env.NODE_ENV === "test") {
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const stub = require("./razorpay-stub");
+    const stub = await import("./razorpay-stub");
     return stub.verifyWebhookSignature(rawBody, signature);
   }
 
