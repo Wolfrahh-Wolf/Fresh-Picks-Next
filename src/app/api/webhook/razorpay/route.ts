@@ -11,7 +11,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyWebhookSignature } from "@/lib/razorpay";
 import pool from "@/db";
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 
 /** Replay protection window in seconds (matches WEBHOOK_REPLAY_WINDOW_SECONDS). */
 const REPLAY_WINDOW_SECONDS = 300;
@@ -123,6 +123,7 @@ async function handlePaymentFailed(
 
       // Clear the Redis pending-checkout key to unlock the cart immediately
       try {
+        await ensureConnected();
         await redis.del(`cart:checkout_pending:${userId}`);
       } catch {
         /* best effort */
@@ -180,6 +181,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   // Deduplicate by nonce via Redis SETNX
   if (nonce) {
     try {
+      await ensureConnected();
       const setnxResult = await redis.set(
         `webhook_nonce:${nonce}`,
         eventId,

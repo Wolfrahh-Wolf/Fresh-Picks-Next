@@ -11,7 +11,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { parseSession } from "@/lib/session";
 import { cartService } from "@/lib/cart";
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 import { verifySignature, fetchOrder } from "@/lib/razorpay";
 import pool from "@/db";
 
@@ -87,6 +87,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   let pending: PendingCheckout;
 
   try {
+    await ensureConnected();
     const raw = await redis.get(redisKey);
     if (!raw) {
       return NextResponse.json(
@@ -112,6 +113,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     )
   ) {
     try {
+      await ensureConnected();
       await redis.del(redisKey);
     } catch {
       /* best effort */
@@ -177,6 +179,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
     const razorpayAmount = razorpayOrder.amount;
     if (Math.abs(razorpayAmount - expectedAmount) > 0) {
       try {
+        await ensureConnected();
         await redis.del(redisKey);
       } catch {
         /* best effort */
@@ -413,6 +416,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   // ── Delete pending-checkout Redis key (outside transaction) ────────
   try {
+    await ensureConnected();
     await redis.del(redisKey);
   } catch {
     /* best effort */

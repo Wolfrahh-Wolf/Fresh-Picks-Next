@@ -125,7 +125,9 @@ export class CartService {
    */
   async isCheckoutPending(userId: string): Promise<boolean> {
     try {
-      const redisClient = await import("@/lib/redis").then((m) => m.default);
+      const redisModule = await import("@/lib/redis");
+      await redisModule.ensureConnected();
+      const redisClient = redisModule.default;
       const key = `cart:checkout_pending:${userId}`;
       const result = await redisClient.get(key);
       return result !== null;

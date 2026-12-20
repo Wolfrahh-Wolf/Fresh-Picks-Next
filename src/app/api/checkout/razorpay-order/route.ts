@@ -9,7 +9,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { parseSession } from "@/lib/session";
 import { cartService } from "@/lib/cart";
-import redis from "@/lib/redis";
+import redis, { ensureConnected } from "@/lib/redis";
 import { createOrder } from "@/lib/razorpay";
 
 const min = Number(process.env.MINIMUM_ORDER_AMOUNT);
@@ -114,6 +114,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   };
 
   try {
+    await ensureConnected();
     await redis.set(key, JSON.stringify(pendingData), "EX", 900);
   } catch {
     // Fail open — Redis down means user can retry later
