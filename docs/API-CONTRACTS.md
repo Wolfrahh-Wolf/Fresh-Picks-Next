@@ -164,12 +164,12 @@ are recorded here; environment variable names are referenced only.
 - Compatibility notes: legacy performed no role check — an admin session hit the `users` table with `admin_id` and got `User not found`; the new app rejects admin sessions explicitly.
 
 ### `PATCH /api/users/me`
-- Purpose: update one profile field.
-- Auth and permissions: user session (401; 403 for admin sessions).
-- Request: `{field: "full_name"|"email"|"phone"|"address", new_value: string}` (`value` accepted as an alias for `new_value`) — `field` must be one of the four; `new_value` non-empty; `email` must be a valid address.
-- Success response: `200` `{"status":"SUCCESS","message":"Profile updated"}`.
-- Errors: `400` `Unknown field` / `New value required` / `A valid email is required` (new validation on `email` — legacy set the field unvalidated); `404` `User not found`.
-- Compatibility notes: single-field update semantics preserved (main_routes.py:1021).
+- Purpose: update the authenticated user's profile — a **partial multi-field** update of name / email / phone / address.
+- Auth and permissions: user session — `401` `Not authenticated` without a valid session; `401` `Session expired. Please log in again.` when the session's `session_version` no longer matches `users.session_version` (stale session, e.g. password changed on another device). The route reads and updates only the session's own `users` row; there is no separate admin-role branch.
+- Request: `{full_name?, email?, phone?, address?}` — any subset of the four profile fields; **at least one** must be present (unrecognized keys are ignored). `email` must be a valid address; it is lower-cased before storing and checked against the other accounts' emails.
+- Success response: `200` `{"status":"SUCCESS","message":"Profile updated"}`. `session_version` is deliberately **not** bumped — the bump belongs to login, password change and password reset only (SECURITY.md, ADR-0004) — so the caller's own session cookie stays valid after the update.
+- Errors: `401` as above; `400` `A valid email is required` (invalid `email` format) / `No fields to update` (no recognized field present); `409` `Email already in use` (another account already holds that email — app-level check; the `users.email` column itself stays non-unique, DB.md); `500` on unexpected failure. **Never `404`** — the target is always the session's own row.
+- Compatibility notes: legacy updated **one field per request** (`{field, new_value}`, main_routes.py:1021) and wrote it unvalidated; the implemented contract accepts a partial multi-field body, format-validates `email`, and enforces email uniqueness at the app level.
 
 ### `POST /api/users/me/password/send-otp`
 - Purpose: start a password change — send the change-OTP to the account's registered email.

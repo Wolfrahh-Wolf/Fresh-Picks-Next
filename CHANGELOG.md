@@ -7,10 +7,20 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 ### Added
 
 - **M6 Catalog** — shop page (DESIGN S9), product image route with path traversal prevention (F14), admin inventory page (S7), CacheService (Redis-backed, TTL 60/30/120 per endpoint), GET /api/products (public, 60s cache), GET /api/admin/inventory (admin, 60s cache), PATCH /api/products/[id] (stock/price/validity), PATCH /api/promo-items/[id] (free-item stock), CacheService invalidation on PATCH
+- **Drizzle migration pipeline** — committed generated baseline migration (9 tables; journal + snapshot under `src/db/migrations/`); schema changes are generated with `npm run db:generate` and applied with `npm run db:migrate` (docs/DB.md "Migration workflow", docs/DEPLOYMENT.md "Database migrations"); fresh-DB migrate verified idempotent
+- **Redis connection regression tests** — 6 tests proving idempotent-connect behavior (deterministic fail-before/pass-after)
+- Unit test for multi-field `PATCH /api/users/me` contract
 
 ### Changed
 
 - Middleware updated to exclude all image extensions (.jpeg/.jpg/.gif/.webp) and /product_images/* from session gate
+- **Next 16 compat** — `middleware.ts` migrated to `proxy.ts` (export `proxy`, no `runtime: "edge"`); auth redirects verified cookieless (307 → `/login/user`)
+- **CSP** — `'unsafe-inline'` added to `script-src` as user-approved interim (inline scripts blocked hydration); `'unsafe-eval'` dev-only; nonce/strict-dynamic hardening is a scheduled follow-up
+- **drizzle-kit** 1.0.0-rc.6 → 0.31.11 (stable line; rc.6 broke `db:generate` via the `cockroach-core` subpath bug); `drizzle.config.ts` derives the connection URL from `POSTGRES_*` (`DATABASE_URL` optional)
+- **Shop page** — server-side fetch now uses an absolute URL (`NEXT_PUBLIC_API_BASE` || `APP_URL`); silent catch replaced with `console.error`
+- **Unit test infrastructure** — Node 24-compatible env stubbing (`vi.stubEnv` instead of `process.env` descriptor writes), Next 16 async `cookies()` mocks, ESM stub imports, webhook header casing; **E2E specs** aligned to current UI (heading targets, empty-cart heading role, cookieless contexts via `clearCookies`, shared accordion/sticky-offset helper in `tests/e2e/shop-helpers.ts`)
+- **Playwright config** — project-level `timeout` moved out of the `use:` block (fixed TS2769 typecheck error)
+- Versions verified aligned: Node 24 (`.nvmrc` / engines / CI / Dockerfile), Next 16.5.1, @playwright/test 1.65.2, drizzle-orm 0.45.4
 
 ### Fixed
 
@@ -19,6 +29,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - PATCH /api/products/[id] removed non-existent updated_at column
 - Middleware regex changed to non-capturing group for Turbopack compatibility
 - Lint error removed (unused variable in PATCH route)
+- **Redis (deploy risk)** — ioredis 6.1.1 `connect()` is not idempotent on the shared `lazyConnect` singleton (first connect succeeds, later ones reject "already connecting/connected") → `/api/health` 503 and false fail-closed rate-limit triggers; fixed with status-aware `ensureConnected()` / `waitForReady()` in `src/lib/redis.ts` (11 call-site swaps + 8 robustness sites)
+- **PATCH /api/users/me** — SQL parameter-binding bug: postgres.js binds tagged-template interpolations as `$n` VALUES; now builds whitelisted SET fragments and passes params via `pool.unsafe(query, params)`
+- **verify-otp** — session cookie `set` → `append` (the old `set()` dropped `fp_session`)
+- **Cart** — explicit `FALSE` writes for `is_free` until the live dev DB receives the column default (DDL is a scheduled follow-up)
 
 ### Security
 
@@ -26,3 +40,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Role escalation prevention: derive role from DB OTP record, never trust client body
 - OTP: 6-digit salted hash, 10-min TTL, 5-attempt brute-force protection (DB counter)
 - Session: HMAC-SHA256, 4h TTL, HttpOnly/Secure/SameSite=Lax
+- `session_version` bump removed from `PATCH /api/users/me` — the bump belongs to credential-change routes only (SECURITY.md / ADR-0004); all 6 credential routes still bump

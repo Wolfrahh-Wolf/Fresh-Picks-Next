@@ -116,6 +116,21 @@ volumes:
 
 Boot flow inside the app container (ARCHITECTURE startup): the entrypoint starts the Next standalone server; the `instrumentation.ts` `register()` hook then builds + validates config (fail-fast, naming the variable), connects the pools, **applies drizzle migrations** (`drizzle-orm/migrator` into `__drizzle_migrations`), **seeds synthetic data if the DB is empty**, and only then does the server accept traffic. Shutdown: SIGTERM → stop accepting → drain within 10–30 s → close pools.
 
+### Database migrations
+
+Schema changes are generated, not hand-written: edit `src/db/schema.ts`, then `npm run db:generate` (drizzle-kit diffs the schema and writes `<idx>_<tag>.sql` + journal + snapshot under `src/db/migrations/`). Full workflow and file layout in `docs/DB.md` (Migration workflow).
+
+**Fresh / production environments** must have the schema applied before the app serves traffic (or alongside the first deploy of a new environment):
+
+```bash
+npm run db:migrate   # applies journal entries in order; idempotent — applied migrations are tracked in drizzle.__drizzle_migrations
+```
+
+- Run it from a repo checkout with dev dependencies (CI job or ops shell): the runtime Docker image is standalone-only and does not carry drizzle-kit.
+- `drizzle.config.ts` derives the connection URL from the same `POSTGRES_*` variables the app reads (preferring `DATABASE_URL` when set) via `process.loadEnvFile()` — **no separate `DATABASE_URL` secret is required**; `.env.example` is unchanged.
+- The legacy hand-written `src/db/migrations/0001_baseline.sql` is outside the drizzle journal — `db:migrate` never applies it (history only).
+- A fresh database starts empty: after `db:migrate`, seed synthetic data with `npm run db:seed` (`docs/DB.md`, Seed parity).
+
 ### CI/CD pipeline
 
 - Stages: `lint` → `typecheck` → `build` → unit (vitest) → integration (vitest against a dedicated test Postgres) → E2E (Playwright) — the PRD verification matrix (G5, C5, NFR-011).

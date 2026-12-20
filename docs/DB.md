@@ -15,10 +15,11 @@ Conventions:
 ## Engine and version
 
 - **Database:** PostgreSQL (legacy ran Supabase-managed Postgres; the new app uses a Postgres instance per `docs/DEPLOYMENT.md`).
-- **ORM / migrator (new):** Drizzle ORM 0.45.x + `drizzle-kit` (ADR-0001); migration journal in `__drizzle_migrations`.
+- **ORM / migrator (new):** Drizzle ORM 0.45.4 + `drizzle-kit` 0.31.11 (ADR-0001); applied-migration bookkeeping in `drizzle.__drizzle_migrations` (dedicated `drizzle` schema — see Migration workflow).
 - **ORM / migrator (legacy, replaced):** SQLAlchemy 2.x + Alembic (3 revisions). Not ported — re-expressed as a single fresh Drizzle baseline (see Migrations and rollback).
 - **Connection:** pool managed by the runtime; the `instrumentation.ts` startup hook connects the pool and applies migrations before the server accepts traffic.
 - **Driver types used:** `varchar(n)`, `integer`, `boolean`, `timestamptz`, `numeric(12,2)`, `serial` (auto-increment `integer` PKs).
+- **Health probe note:** the `/api/health` 503 observed during the 2026-12 migration verification was an **app-side Redis bug** — ioredis `connect()` is not idempotent on the shared singleton; fixed with a status-aware `ensureConnected()` in `src/lib/redis.ts`. It was never a database or environment problem: no `.env` / `REDIS_URL` change was made or is needed.
 
 ## Entity model
 
@@ -272,6 +273,27 @@ Legacy → new column mapping (anything not listed is carried 1:1, name included
 | products.stock_g, free_items.stock_g | no check | `CHECK (>= 0)` | backstop for the transactional decrement (N9) |
 | order_items.qty_g, cart_items.qty_g | no check | `CHECK (> 0)` | |
 | order_items.order_id FK | no `ondelete` (ORM said delete-orphan — drift) | `ON DELETE CASCADE` | explicit |
+
+### Migration workflow (drizzle-kit generated migrations)
+
+Tooling: **drizzle-kit 0.31.11** (stable line — the earlier `1.0.0-rc.6` pin could not run `db:generate` against drizzle-orm 0.45.4) + **drizzle-orm 0.45.4**. Config in `drizzle.config.ts`: schema `src/db/schema.ts`, output `src/db/migrations`, dialect `postgresql`. The connection URL is derived from the same `POSTGRES_*` environment variables the app reads (`DATABASE_URL` wins when set) via `process.loadEnvFile()` — one `.env` feeds app and migrator; no separate `DATABASE_URL` secret.
+
+What lives in `src/db/migrations/`:
+
+| File | Role |
+|---|---|
+| `0000_safe_midnight.sql` | **Generated baseline** — all nine tables, FKs, unique/CHECK constraints and indexes, including `session_version DEFAULT 0` on `users`/`admins`, `reset_token_hash`/`reset_token_expires` + `ix_users_reset_token`, and `is_free DEFAULT false` on `cart_items`/`order_items`. Verified on a throwaway database: 9 tables, defaults applied, idempotent re-run. |
+| `meta/_journal.json` | Journal — the ordered list of migrations. `npm run db:migrate` applies **only journal entries**. |
+| `meta/0000_snapshot.json` | Schema snapshot — the diff base for the next `db:generate`. |
+| `0001_baseline.sql` | **Legacy hand-written baseline** — kept for history only. **Outside the journal**, so `db:migrate` never applies it; do not re-add or extend it. |
+
+Schema-change workflow:
+
+1. Edit `src/db/schema.ts`.
+2. `npm run db:generate` — diffs the schema against the latest snapshot; writes `<idx>_<tag>.sql`, a journal entry, and a new snapshot.
+3. `npm run db:migrate` — applies pending journal entries in order to the target database. Applied entries are recorded in the bookkeeping table **`drizzle.__drizzle_migrations`** (drizzle-kit 0.31 default: a dedicated `drizzle` schema, not `public`), so re-running `db:migrate` is idempotent.
+
+Fresh-database steps: start from an empty database → `npm run db:migrate` (creates all nine tables) → `npm run db:seed` (synthetic seed data — Seed parity below). Every change after the baseline goes through `db:generate`; hand-written SQL never enters the journal.
 
 Rollback: the baseline applies to a fresh database (no live data), so rollback = drop the tables in FK-dependency order — `order_items`, `orders`, `cart_items`, `otp_verifications`, `users`, `admins`, `products`, `free_items`, `delivery_boys` — and re-run the seed. There is no schema-rollback-for-data because there is no data migration.
 

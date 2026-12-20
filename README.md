@@ -6,7 +6,7 @@ Fresh Picks is being migrated from **Flask** to **Next.js (App Router) + TypeScr
 
 ## Status
 
-- Migration is **in progress** — modules M1–M5 code complete. The repo holds project docs, agent setup, imported static assets, the legacy reference, and the new app source.
+- Migration is **in progress** — modules M1–M6 and M8 code complete (M9 planned). The repo holds project docs, agent setup, imported static assets, the legacy reference, and the new app source.
 - The module-by-module migration plan is **approved** (see [docs/TASKS.md](docs/TASKS.md) for completed work).
 - The legacy Flask app lives in `legacy-fresh-picks/` as a **read-only behaviour reference**: it is untracked (gitignored), never modified, and not part of the new app or its Docker image.
 
@@ -14,8 +14,8 @@ Fresh Picks is being migrated from **Flask** to **Next.js (App Router) + TypeScr
 
 Locked, registry-verified versions live in [docs/TECH-STACK.md](docs/TECH-STACK.md). Summary:
 
-- **Framework:** Next.js 16.5.1 (App Router) + React 19.3.0 + TypeScript 6.0.3 on Node.js 24 (24.23.0)
-- **Database:** PostgreSQL 16 (`postgres:16.16-alpine`) with Drizzle ORM 0.45.4 + drizzle-kit 1.0.0-rc.6 on postgres.js 4.2.0
+- **Framework:** Next.js 16.5.1 (App Router) + React 19.3.0 + TypeScript 6.0.3 on Node.js 24
+- **Database:** PostgreSQL 16 (`postgres:16.16-alpine`) with Drizzle ORM 0.45.4 + drizzle-kit 0.31.11 on postgres.js 4.2.0
 - **Cache + pub/sub:** Redis 7 (`redis:7.4-alpine`) via ioredis 6.1.1
 - **Payments:** Razorpay 2.9.8
 - **Mail:** Resend 6.41.0 + nodemailer 10.6.3 (provider chosen by env var)
@@ -32,6 +32,8 @@ Once the app is built, a clean clone plus a filled `.env` is all that is needed:
 3. Copy `.env.example` to `.env` and fill in the values — the example file lists variable **names only, never values**.
 4. `docker compose up` — starts the app + PostgreSQL + Redis, runs migrations, seeds the database, and runs automated health checks.
 5. Open the app at `http://localhost:3000` and the admin portal at `http://localhost:3000/admin/dashboard`.
+
+For local (non-Docker) development, apply the schema and seed manually from a repo checkout with dev dependencies: `npm run db:migrate` (applies committed drizzle migrations; idempotent) then `npm run db:seed`. Schema changes are generated, not hand-written — edit `src/db/schema.ts`, then `npm run db:generate`. Full workflow in [docs/DB.md](docs/DB.md) (Migration workflow) and [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) (Database migrations).
 
 M5 (auth) is complete; the app supports OTP-based login/logout, registration, password reset, and profile management.
 
@@ -54,8 +56,11 @@ M5 (auth) is complete; the app supports OTP-based login/logout, registration, pa
 | Production build | `npm run build` | done |
 | Lint | `npm run lint` | done |
 | Type check | `npm run typecheck` | done |
-| Unit + integration tests | `npm test` (vitest) | scaffolding done |
-| E2E tests | `npx playwright test` | scaffolding done |
+| Unit + integration tests | `npm test` (vitest) | done |
+| E2E tests | `npx playwright test` | done |
+| Generate migrations | `npm run db:generate` | done |
+| Apply migrations | `npm run db:migrate` | done |
+| Seed database | `npm run db:seed` | done |
 
 ## Docs map
 

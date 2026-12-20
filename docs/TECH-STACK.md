@@ -12,7 +12,7 @@ Owner: architect (bootstrapped on onboarding).
 | Language | TypeScript | 6.0.3 | planned (package.json) |
 | Type definitions | @types/react / @types/react-dom / @types/node | 19.3.3 / 19.3.0 / 24.19.4 | planned (package.json) |
 | Database | PostgreSQL (image `postgres:16.16-alpine`) | 16.16 | planned (compose) |
-| ORM + migrations | drizzle-orm + drizzle-kit | 0.45.4 / 1.0.0-rc.6 | planned (package.json) |
+| ORM + migrations | drizzle-orm + drizzle-kit | 0.45.4 / 0.31.11 | planned (package.json) |
 | DB driver | postgres (postgres.js) | 4.2.0 | planned (package.json) |
 | Cache + pub/sub | Redis (image `redis:7.4-alpine`) | 7.4 | planned (compose) |
 | Redis client | ioredis | 6.1.1 | planned (package.json) |
@@ -28,6 +28,7 @@ Owner: architect (bootstrapped on onboarding).
 Notes:
 
 - **ORM choice: Drizzle** over Prisma 8 — TypeScript-first schema (no codegen skew), no native engine binary (simpler multi-stage non-root Docker image), SQL-like builder supports the transactional stock-check that fixes legacy defect N9, and the built-in migrator (`drizzle-orm/migrator` + `__drizzle_migrations`) maps 1:1 off the legacy Alembic migration history. Prisma 8 (pure TS) was compared but is mid-major-transition; Drizzle is the simpler, more stable fit. Formal ADR to be recorded in the `docs/ARCHITECTURE.md` step.
+- **drizzle-kit pinned to 0.31.11** (was `1.0.0-rc.6`); drizzle-orm unchanged at 0.45.4. User version policy: the latest **stable** supported by GitHub Actions / Vercel / Render / Railway — the npm `latest` dist-tag resolves to 0.31.11 (verified against registry.npmjs.org 2026-12-20); 1.0.0 remains a release-candidate line. The rc.6 pin broke `db:generate` against drizzle-orm 0.45.4 (`cockroach-core` subpath-resolution bug). Aligned on the `fix/test-failures-next16-compat` branch (2026-12-20); the generated-migration workflow is documented in `docs/DB.md` (Migration workflow).
 - **eslint pinned to 10.17.0** (latest 10.x); eslint-config-next@16.5.1 peer-declares `eslint ^9.0.0 || ^10.0.0`; flat config uses eslint-config-next/core-web-vitals spread with @eslint/js.
 - **Next.js upgraded to 16.5.1 (was 15.5.29) per ADR 0006 to resolve postcss vulnerabilities. Next.js 16.5.1 engines: >=20.9.0 — Node 24.23.0 satisfies this.
 - **ioredis 6.x uses RESP3 by default.** If a command must keep legacy RESP2 reply shapes (`hgetall`, `zrange WITHSCORES`, `xrange`, `keys`, `type`), construct the client with `protocol: 2`.

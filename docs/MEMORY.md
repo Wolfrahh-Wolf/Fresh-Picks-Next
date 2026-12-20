@@ -13,6 +13,11 @@ Owner: coordinator. Keep entries to **1–2 concise lines** with date and pointe
 - 2026-12-04: Exact UI/copy/flow replica of legacy app required; server decides prices, totals, stock.
 
 ## Pitfalls
+- 2026-12-20: ioredis 6.x `connect()` is NOT idempotent on a shared lazyConnect singleton (second call rejects) — use status-aware `ensureConnected()` in `src/lib/redis.ts` (ready→resolve, join in-flight, connecting/reconnecting→wait-ready capped 5s, wait/end→connect). Root cause of the /api/health 503; task: .agents/tasks/fix-test-failures-next16-compat.md.
+- 2026-12-20: postgres.js tagged templates bind interpolated strings as `$n` VALUES — never place SQL fragments/identifiers in a tagged template; whitelist columns into a plain string and bind data via params (`pool.unsafe(query, params)`). Same class bit PATCH /api/users/me (fixed) and products/[veg_id] (scheduled follow-up).
+- 2026-12-20: `session_version` bump belongs to credential-change routes ONLY (login, change-password, reset — SECURITY.md/ADR-0004); a profile-edit bump invalidated the caller's own cookie (post-save 401→login). Stale-session guard = cookie version vs DB on every request.
+- 2026-12-20: Next 16.5.1: `middleware.ts` → `proxy.ts` (export `proxy`, no `runtime:"edge"`); `cookies()` is async (unit tests must mock next/headers); Playwright project `timeout` sits beside `name`/`use`, not inside `use:`.
+- 2026-12-20: drizzle-kit stable line = 0.31.x (1.0.0 still RC; rc.6 broke db:generate via cockroach-core subpath); generated migrations + journal live in `src/db/migrations/`, bookkeeping in the `drizzle.__drizzle_migrations` schema → docs/DB.md.
 
 ## User preferences
 - 2026-12-04: Work in small logical steps — one small task per subagent delegation, verify between steps, feature by feature; no large all-at-once handoffs.
@@ -31,3 +36,4 @@ Owner: coordinator. Keep entries to **1–2 concise lines** with date and pointe
 - 2026-12-07: **Plan phase CLOSED** — ADRs accepted (commit 102b28f) + records sync (8fb3570) committed; **first push to origin/main succeeded** (local = remote = 8fb3570, tree clean, full history 13 commits). Implementation NOT started; M1 `feat/scaffold` awaits the user's explicit go-ahead.
 
 - 2026-12-12: **M6 (Catalog) code complete** — shop page (S9), product image route with path traversal prevention, admin inventory page (S7), CacheService (Redis-backed with TTL invalidation), GET/patch routes for products and promo-items; 50 tests pass, lint/build green; task: .agents/tasks/module-6-catalog.md.
+- 2026-12-20: **FIX2 branch complete, merge-pending** — `fix/test-failures-next16-compat` (26 commits): all 108 original failures + second/third-wave defects fixed (PATCH SQL binding, session-bump removal per ADR-0004, cart is_free, redis ensureConnected, drizzle generated migrations); gates green (unit 255/255, E2E 24/24); reviewer approve + security-auditor PASS (zero critical/high). User decision: merge as-is; follow-ups scheduled (malformed-JSON→400 ×15 routes, OTP-flow runtime confirmation, ADR-0004 session-check gap, SECURITY.md drift, order_items FK cascade decision, instrumentation.ts claim).
