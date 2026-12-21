@@ -294,12 +294,13 @@ describe("POST /api/auth/register", () => {
               {
                 code: "23505",
                 // postgres.js exposes the server's ErrorResponse field 'n' as
-                // constraint_name (src/protocol.js errorFields[110]). The
-                // server sets it for constraint-backed indexes; a plain
-                // UNIQUE INDEX violation (uq_users_username — no pg_constraint
-                // row) carries no constraint_name at all. The mock reports the
-                // index name here — the scoped route check must reject it by
-                // VALUE either way (the ids tests cover the absent case).
+                // constraint_name (src/protocol.js errorFields[110]). A plain
+                // UNIQUE INDEX violation reports the INDEX name (verified
+                // empirically, PG 16.16-alpine: duplicate username →
+                // constraint_name = "uq_users_username"), so the mock
+                // reporting it here is faithful to the server; the scoped
+                // route check rejects by VALUE (≠ "users_pkey"). The ids
+                // tests cover the absent-field defensive branch.
                 constraint_name: constraint,
               }
             );

@@ -120,14 +120,18 @@ describe("src/lib/ids", () => {
     });
 
     it("returns false for non-PK constraints, absent constraint_name, other codes, and non-errors", () => {
-      // uq_users_username is a plain UNIQUE INDEX: value mismatch ...
+      // uq_users_username is a plain UNIQUE INDEX: the server reports the
+      // INDEX name on violation (verified empirically, PG 16.16-alpine:
+      // duplicate username → constraint_name = "uq_users_username"), which
+      // differs from "users_pkey" ...
       const usernameIdx = Object.assign(new Error("dup username"), {
         code: "23505",
         constraint_name: "uq_users_username",
       });
       expect(isUserPkViolation(usernameIdx)).toBe(false);
-      // ... and the server omits constraint_name entirely for bare-index
-      // violations (errtableconstraint finds no pg_constraint row).
+      // ... and the absent-field case also fails the check (defensive: the
+      // server currently always reports a name, but the helper must not
+      // trust that).
       const bareIndex = Object.assign(new Error("dup username"), {
         code: "23505",
       });

@@ -76,11 +76,13 @@ export function isUniqueViolation(err: unknown): boolean {
  * postgres.js exposes the server's ErrorResponse field 'n' as
  * `constraint_name` (src/protocol.js errorFields[110]; README: present
  * "for errors about a specific object") — NOT `constraint` as
- * node-postgres names it. The server sets that field for constraint-backed
- * indexes (nbtinsert.c errtableconstraint); a plain UNIQUE INDEX
- * (uq_users_username — no pg_constraint row) reports no constraint_name at
- * all, so both a different value and an absent value correctly fail this
- * check.
+ * node-postgres names it. Empirically (PG 16.16-alpine dev DB): a
+ * constraint violation reports its constraint name, and a plain UNIQUE
+ * INDEX violation reports the INDEX name (duplicate username →
+ * constraint_name = "uq_users_username") — either way the value differs
+ * from "users_pkey", so non-PK violations correctly fail this check. An
+ * absent constraint_name also fails the check (defensive; the server
+ * currently always reports a name).
  */
 export function isUserPkViolation(err: unknown): boolean {
   const e = err as
