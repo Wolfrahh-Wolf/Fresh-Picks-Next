@@ -13,6 +13,7 @@ import { parseSession } from "@/lib/session";
 import { cartService } from "@/lib/cart";
 import redis, { ensureConnected } from "@/lib/redis";
 import { verifySignature, fetchOrder } from "@/lib/razorpay";
+import { nextOrderId, isOrderPkViolation } from "@/lib/ids";
 import pool from "@/db";
 
 const VALID_SLOTS = ["Morning", "Afternoon", "Evening"];
@@ -230,35 +231,17 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
 
   const paidTotal = cartService.getPaidTotal(cartResult.items);
 
-  // ── Helper: generate next order ID from current max ─────────────────
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const generateOrderId = async (queryExecutor: any): Promise<string> => {
-    const maxRow = await queryExecutor`
-      SELECT order_id
-      FROM orders
-      WHERE deleted_at IS NULL
-      ORDER BY order_id DESC
-      LIMIT 1
-    `;
-
-    let nextSeq = 1001;
-    if (maxRow.length > 0) {
-      const lastId = String(maxRow[0].order_id);
-      const seqMatch = lastId.match(/^ORD(\d+)$/);
-      if (seqMatch) {
-        nextSeq = parseInt(seqMatch[1], 10) + 1;
-      }
-    }
-
-    return `ORD${String(nextSeq).padStart(4, "0")}`;
-  };
-
-  // ── Single Postgres transaction with retry on UNIQUE violation ──────
-  // Generate order_id once before the retry loop to prevent rescanning
-  // MAX(order_id) on each retry, which can cause repeated retries when
-  // another transaction commits the same generated ID between retries.
-  const MAX_RETRIES = 3;
-  const orderId = await generateOrderId(pool);
+  // ── Single Postgres transaction with retry-once on the PK race ──────
+  // Order id allocation lives in src/lib/ids (nextOrderId) and runs INSIDE
+  // each transaction attempt (DB.md:243 — max-scan + 1 in the same
+  // transaction as the INSERT; soft-deleted rows stay visible so ORD####
+  // is never reused, DB.md:118). DB.md:243 retry semantics: on an
+  // orders_pkey conflict retry ONCE, re-allocating in the retried
+  // transaction (never silently reuse a collided id); a second conflict —
+  // or any non-PK unique violation, e.g. uq_orders_razorpay_payment_id
+  // (payment idempotency, DB.md:125), which re-allocation cannot fix —
+  // surfaces via the handler's error path.
+  const MAX_ATTEMPTS = 2;
 
   let orderResult: {
     orderId: string;
@@ -268,7 +251,7 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
   } | null = null;
 
   try {
-  for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
     try {
       orderResult = await pool.begin(async (tx) => {
         // 1. Freebie injection
@@ -328,8 +311,10 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
           `;
         }
 
-        // 3. Use pre-generated order ID (deterministic across retries)
-        // orderId is generated once before the retry loop
+        // 3. Allocate order_id INSIDE this transaction (DB.md:243 max-scan;
+        // src/lib/ids nextOrderId — numeric max over ALL retained rows
+        // including soft-deleted, so ORD#### is never reused, DB.md:118).
+        const orderId = await nextOrderId(tx);
 
         // 4. Atomic stock decrement for purchased items
         const nonFreeItems = cartItems.filter(
@@ -394,10 +379,11 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
       // Transaction committed successfully
       break;
     } catch (err) {
-      // Retry on UNIQUE constraint violation (Postgres error code 23505)
-      const code = (err as { code?: string })?.code;
-      if (code === "23505" && attempt < MAX_RETRIES - 1) {
-        // Unique violation — another concurrent transaction beat us; retry
+      // PK race only (DB.md:243 retry-once): the retry re-allocates inside
+      // its own transaction (never silently reuse the collided id); a
+      // second conflict — or any non-PK unique violation, e.g.
+      // uq_orders_razorpay_payment_id (bundle (a) precedent) — surfaces.
+      if (isOrderPkViolation(err) && attempt < MAX_ATTEMPTS - 1) {
         continue;
       }
 

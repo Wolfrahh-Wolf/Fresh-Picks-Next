@@ -24,9 +24,10 @@
  * Identifiers are hardcoded in the tagged template on purpose: postgres.js
  * binds `${...}` interpolations as parameter VALUES, not identifiers (see
  * the FIX2 precedent documented in verify-otp/route.ts). Other ####
- * families (A####, V####, VF####, D####, ORD####) follow the same shape
- * when their allocation sites are migrated (checkout/verify's
- * generateOrderId is the legacy in-route precedent — out of scope here).
+ * families (A####, V####, VF####, D####) follow the same shape when their
+ * allocation sites are migrated; ORD#### is allocated by `nextOrderId`
+ * below (migrated from checkout/verify's legacy in-route generateOrderId —
+ * RES R9, 2026-12-21).
  */
 import type { TransactionSql } from "postgres";
 
@@ -57,11 +58,51 @@ export async function nextUserId(tx: TransactionSql): Promise<string> {
   return `U${String(next).padStart(4, "0")}`;
 }
 
+/** DB.md:118 — order_id: "PK; ORD1001+; max-scan; never reused after soft delete". */
+const ORDER_ID_START = 1001;
+
+/**
+ * Allocate the next `order_id` ("ORD####" family) for the `orders` table.
+ *
+ * Must be called with the transaction client that will perform the INSERT
+ * (DB.md:243 — allocation inside the same transaction). Returns the id
+ * string; the caller binds it into the INSERT and relies on the PK for the
+ * race guard (retry once via `isOrderPkViolation`, else surface; never
+ * silently reuse).
+ *
+ * Soft-delete visibility (RES R9 flaw (b), DB.md:118/:243): the scan has
+ * NO `deleted_at IS NULL` filter — soft-deleted order rows are RETAINED
+ * and must stay visible to the max-scan so "ORD#### is never reused after
+ * soft delete". The legacy in-route generateOrderId filtered them out and
+ * could re-issue a retained row's id.
+ *
+ * Numeric max (RES R9 flaw (a)): same digit-run ::int cast as nextUserId —
+ * a lexicographic max would rank "ORD9999" above "ORD10000" ('9' > '1')
+ * and hand out ORD10000 twice. padStart(4) never truncates; the sequence
+ * widens past four digits.
+ */
+export async function nextOrderId(tx: TransactionSql): Promise<string> {
+  const rows = await tx`
+    SELECT max(SUBSTRING(order_id FROM '[0-9]+')::int) AS max_seq
+    FROM orders
+    WHERE order_id ~ '^ORD[0-9]+$'
+  `;
+
+  const raw = rows[0]?.max_seq;
+  const next =
+    raw !== null && raw !== undefined && Number.isFinite(Number(raw))
+      ? Number(raw) + 1
+      : ORDER_ID_START;
+
+  return `ORD${String(next).padStart(4, "0")}`;
+}
+
 /**
  * True if `err` is ANY Postgres unique violation (SQLSTATE 23505).
- * Generic detector (mirrors the pattern established in
- * checkout/verify/route.ts); the register retry is deliberately narrower —
- * see `isUserPkViolation`.
+ * Generic detector (the raw pattern was originally established in
+ * checkout/verify/route.ts — migrated to `src/lib/ids` in RES R9); the
+ * allocation-site retries are deliberately narrower — see
+ * `isUserPkViolation` / `isOrderPkViolation`.
  */
 export function isUniqueViolation(err: unknown): boolean {
   return (err as { code?: string } | null | undefined)?.code === "23505";
@@ -90,4 +131,23 @@ export function isUserPkViolation(err: unknown): boolean {
     | null
     | undefined;
   return e?.code === "23505" && e.constraint_name === "users_pkey";
+}
+
+/**
+ * True if `err` is an `orders` PRIMARY KEY race — SQLSTATE 23505 with
+ * constraint_name "orders_pkey" (inline PK: 0001_baseline.sql:73,
+ * schema.ts:111 `.primaryKey()` → Postgres default name; same naming
+ * situation as the empirically confirmed users_pkey above). This is the
+ * ONLY unique violation the checkout retry may act on (DB.md:243
+ * retry-once; bundle (a) precedent): the orders table's other unique
+ * constraint — uq_orders_razorpay_payment_id (0001_baseline.sql:86,
+ * payment-webhook idempotency, DB.md:125) — reports its own constraint
+ * name and cannot be fixed by re-allocation, so it must surface.
+ */
+export function isOrderPkViolation(err: unknown): boolean {
+  const e = err as
+    | { code?: string; constraint_name?: string }
+    | null
+    | undefined;
+  return e?.code === "23505" && e.constraint_name === "orders_pkey";
 }

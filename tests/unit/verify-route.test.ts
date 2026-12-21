@@ -13,6 +13,12 @@
  * - Success: creates order, decrements stock, assigns delivery boy, clears cart (200)
  * - Freebie injection when paid total meets trigger
  * - Insufficient stock (400)
+ * - Order id allocation via src/lib/ids nextOrderId (RES R9): the max-scan
+ *   runs INSIDE the transaction (in-tx allocation, DB.md:243) and the
+ *   retry-once semantics are pinned — an orders_pkey race re-allocates
+ *   (never reuses the collided id), a second orders_pkey conflict surfaces
+ *   after exactly ONE retry, and a non-PK unique violation
+ *   (uq_orders_razorpay_payment_id) surfaces immediately without retry
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -22,6 +28,17 @@ import type { NextRequest } from "next/server";
 // which throws outside a request scope — mock it and feed the token under
 // test through a mutable holder set by makeVerifyRequest.
 const cookieToken = vi.hoisted(() => ({ value: undefined as string | undefined }));
+
+// Shared state for the @/db mocks in the RES R9 retry tests (the doMock
+// factory closure and the test body communicate through these; hoisted so
+// the factory can reference them). Reset in beforeEach.
+const dbState = vi.hoisted(() => ({
+  beginCalls: 0,
+  maxSeq: 1025, // current numeric max over orders.order_id for the max-scan
+  insertOrderIds: [] as string[], // order_ids bound into each INSERT INTO orders
+  ordersPkConflicts: 0, // throw orders_pkey on the first N order INSERTs
+  paymentIdConflict: false, // throw uq_orders_razorpay_payment_id on the first INSERT
+}));
 
 vi.mock("next/headers", () => ({
   cookies: vi.fn(async () => ({
@@ -53,6 +70,13 @@ beforeEach(() => {
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
   process.env.FREEBIE_TRIGGER_AMOUNT = "50000";
   process.env.MINIMUM_ORDER_AMOUNT = "500";
+  // RES R9 retry-test state (used only by tests that mock @/db through
+  // makeR9DbMock; harmless reset for the others).
+  dbState.beginCalls = 0;
+  dbState.maxSeq = 1025;
+  dbState.insertOrderIds = [];
+  dbState.ordersPkConflicts = 0;
+  dbState.paymentIdConflict = false;
 });
 
 afterEach(() => {
@@ -437,7 +461,7 @@ describe("POST /api/checkout/verify", () => {
             { item_id: "V1001", name: "Tomato", qty_g: 500, price_at_order: 40, is_free: false },
           ];
         }
-        return []; // generateOrderId max scan, INSERTs, DELETE
+        return []; // nextOrderId max scan (src/lib/ids), INSERTs, DELETE
       };
       return {
         default: Object.assign(tx, {
@@ -634,6 +658,255 @@ describe("POST /api/checkout/verify", () => {
     expect(res.status).toBe(409);
     const json = await res.json();
     expect(json.message).toBe("One or more items are no longer available in the requested quantity.");
+  });
+
+  // ── RES R9: order-id allocation + retry-once (DB.md:243) ─────────────
+  //
+  // The route allocates order_id via src/lib/ids nextOrderId INSIDE each
+  // transaction attempt (max-scan over ALL retained rows, soft-deleted
+  // included — DB.md:118 "never reused after soft delete") and retries
+  // ONCE, re-allocating, only on an orders_pkey race. A second orders_pkey
+  // conflict — or any non-PK unique violation, e.g.
+  // uq_orders_razorpay_payment_id (payment idempotency, DB.md:125), which
+  // re-allocation cannot fix — surfaces via the handler's error path.
+  //
+  // The mock simulates a competing client committing the collided id: each
+  // simulated orders_pkey conflict bumps maxSeq, so the retried max-scan
+  // sees the winner's row and re-allocates the NEXT sequence.
+
+  function makeR9DbMock() {
+    const tx = async function pool(strings: TemplateStringsArray, ...vals: unknown[]) {
+      const query = strings[0] || "";
+      // Branch order mirrors the route: the idempotency JOIN mentions
+      // "delivery_boys" too, so it must match first. Match on its table
+      // alias "FROM orders o" — the INSERT INTO orders statement also
+      // mentions razorpay_payment_id (as a column), so the bare column
+      // name would swallow the INSERT branch.
+      if (query.includes("FROM orders o")) return []; // idempotency: no existing order
+      if (query.includes("max_seq")) return [{ max_seq: dbState.maxSeq }]; // nextOrderId scan
+      if (query.includes("delivery_boys")) {
+        return [{ boy_id: "B001", name: "John", phone: "9999999999" }];
+      }
+      if (query.includes("UPDATE products")) return [{ affected: 1 }]; // stock decrement OK
+      if (query.includes("INSERT INTO orders (")) {
+        dbState.insertOrderIds.push(String(vals[0]));
+        if (dbState.paymentIdConflict && dbState.insertOrderIds.length === 1) {
+          throw Object.assign(
+            new Error('duplicate key value violates unique constraint "uq_orders_razorpay_payment_id"'),
+            { code: "23505", constraint_name: "uq_orders_razorpay_payment_id" }
+          );
+        }
+        if (dbState.ordersPkConflicts > 0 && dbState.insertOrderIds.length <= dbState.ordersPkConflicts) {
+          dbState.maxSeq += 1; // the competing client's row is now visible to the next scan
+          throw Object.assign(
+            new Error('duplicate key value violates unique constraint "orders_pkey"'),
+            { code: "23505", constraint_name: "orders_pkey" }
+          );
+        }
+        return [];
+      }
+      return []; // order_items INSERTs, cart DELETE
+    };
+    return Object.assign(tx, {
+      begin: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => {
+        dbState.beginCalls++;
+        return cb(tx);
+      }),
+      on: vi.fn(),
+      end: vi.fn(),
+    });
+  }
+
+  it("retries ONCE with re-allocation on an orders_pkey race and returns 200 (DB.md:243)", async () => {
+    dbState.ordersPkConflicts = 1; // the first order INSERT loses the race
+
+    vi.doMock("@/db", () => ({ default: makeR9DbMock() }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/razorpay", () => ({
+      verifySignature: vi.fn().mockReturnValue(true),
+      fetchOrder: vi.fn().mockResolvedValue({ id: "test_order_123", amount: 10000, currency: "INR" }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        get: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            slot: "Morning",
+            razorpay_order_id: "test_order_123",
+            amount_paise: 10000,
+            created_at: new Date().toISOString(),
+          })
+        ),
+        del: vi.fn().mockResolvedValue(1),
+      },
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      cartService: {
+        getCartItems: vi.fn().mockResolvedValue({
+          status: "SUCCESS",
+          total: 100,
+          items: [{ item_id: "V1001", name: "Tomato", qty_g: 500, price_per_1000g: 40, is_free: false }],
+          freebie: { applicable: false, trigger_amount: 50000, paid_total: 100 },
+        }),
+        getPaidTotal: vi.fn().mockReturnValue(100),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/checkout/verify/route");
+
+    const req = makeVerifyRequest(
+      {
+        razorpay_order_id: "test_order_123",
+        razorpay_payment_id: "pay_race",
+        razorpay_signature: "good_signature",
+      },
+      "valid.token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("SUCCESS");
+    // Exactly one retry (two transaction attempts), and the retry
+    // RE-ALLOCATED: the collided ORD1026 is never reused — the retried
+    // max-scan saw the competing client's committed row (the mock bumped
+    // maxSeq to 1026 on the conflict) and allocated ORD1027 (DB.md:243
+    // "never silently reuse an id").
+    expect(dbState.beginCalls).toBe(2);
+    expect(dbState.insertOrderIds).toEqual(["ORD1026", "ORD1027"]);
+    expect(json.order_id).toBe("ORD1027");
+  });
+
+  it("surfaces after exactly ONE retry when the second attempt also hits orders_pkey", async () => {
+    dbState.ordersPkConflicts = 2; // both attempts lose the race
+
+    vi.doMock("@/db", () => ({ default: makeR9DbMock() }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/razorpay", () => ({
+      verifySignature: vi.fn().mockReturnValue(true),
+      fetchOrder: vi.fn().mockResolvedValue({ id: "test_order_123", amount: 10000, currency: "INR" }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        get: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            slot: "Morning",
+            razorpay_order_id: "test_order_123",
+            amount_paise: 10000,
+            created_at: new Date().toISOString(),
+          })
+        ),
+        del: vi.fn().mockResolvedValue(1),
+      },
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      cartService: {
+        getCartItems: vi.fn().mockResolvedValue({
+          status: "SUCCESS",
+          total: 100,
+          items: [{ item_id: "V1001", name: "Tomato", qty_g: 500, price_per_1000g: 40, is_free: false }],
+          freebie: { applicable: false, trigger_amount: 50000, paid_total: 100 },
+        }),
+        getPaidTotal: vi.fn().mockReturnValue(100),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/checkout/verify/route");
+
+    const req = makeVerifyRequest(
+      {
+        razorpay_order_id: "test_order_123",
+        razorpay_payment_id: "pay_race_again",
+        razorpay_signature: "good_signature",
+      },
+      "valid.token"
+    );
+    const res = await POST(req);
+
+    // Retry-once semantics (DB.md:243): exactly two transaction attempts,
+    // then the error surfaces — the legacy MAX_RETRIES=3 loop would have
+    // burned a third transaction on a race that cannot win.
+    expect(res.status).toBe(500);
+    const json = await res.json();
+    expect(json.message).toBe("Order creation failed. Please try again.");
+    expect(dbState.beginCalls).toBe(2);
+    // Both attempts re-allocated (never reused the collided id).
+    expect(dbState.insertOrderIds).toEqual(["ORD1026", "ORD1027"]);
+  });
+
+  it("does NOT retry on a non-PK unique violation (uq_orders_razorpay_payment_id)", async () => {
+    dbState.paymentIdConflict = true;
+
+    vi.doMock("@/db", () => ({ default: makeR9DbMock() }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/razorpay", () => ({
+      verifySignature: vi.fn().mockReturnValue(true),
+      fetchOrder: vi.fn().mockResolvedValue({ id: "test_order_123", amount: 10000, currency: "INR" }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        get: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            slot: "Morning",
+            razorpay_order_id: "test_order_123",
+            amount_paise: 10000,
+            created_at: new Date().toISOString(),
+          })
+        ),
+        del: vi.fn().mockResolvedValue(1),
+      },
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      cartService: {
+        getCartItems: vi.fn().mockResolvedValue({
+          status: "SUCCESS",
+          total: 100,
+          items: [{ item_id: "V1001", name: "Tomato", qty_g: 500, price_per_1000g: 40, is_free: false }],
+          freebie: { applicable: false, trigger_amount: 50000, paid_total: 100 },
+        }),
+        getPaidTotal: vi.fn().mockReturnValue(100),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/checkout/verify/route");
+
+    const req = makeVerifyRequest(
+      {
+        razorpay_order_id: "test_order_123",
+        razorpay_payment_id: "pay_dup_uq",
+        razorpay_signature: "good_signature",
+      },
+      "valid.token"
+    );
+    const res = await POST(req);
+
+    // Re-allocation cannot fix a payment-id conflict (DB.md:125 payment
+    // idempotency; bundle (a) precedent: the retry is PK-scoped), so the
+    // retry must not act on it — the error surfaces after a SINGLE
+    // transaction attempt.
+    expect(res.status).toBe(500);
+    expect(dbState.beginCalls).toBe(1);
+    expect(dbState.insertOrderIds).toHaveLength(1);
   });
 });
 
