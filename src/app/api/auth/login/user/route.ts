@@ -155,7 +155,10 @@ export async function POST(req: NextRequest) {
       // The frontend will show "Check your email" regardless
     }
 
-    return NextResponse.json(
+    const flowExpire = new Date(Date.now() + 10 * 60 * 1000).toISOString();
+    const flowCookie = `${clientToken}:${flowExpire}`;
+
+    const response = NextResponse.json(
       {
         status: "SUCCESS",
         message: "OTP sent. Check your email.",
@@ -164,6 +167,17 @@ export async function POST(req: NextRequest) {
       },
       { status: 200 }
     );
+
+    // Issue the flow cookie so /api/auth/verify-otp can resolve the OTP
+    // record (client_token → flow_key "login:user:<id>"). Previously this
+    // response set NO cookie, so the login OTP flow could never complete
+    // in a real browser. Path=/api/auth covers verify-otp (RFC 6265).
+    response.headers.set(
+      "Set-Cookie",
+      `fp_flow=${flowCookie}; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Expires=${new Date(flowExpire).toUTCString()}`
+    );
+
+    return response;
   } catch (err) {
     console.error("Login user error:", err instanceof Error ? err.message : String(err));
     return NextResponse.json(

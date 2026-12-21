@@ -278,6 +278,17 @@ describe("POST /api/auth/login/user", () => {
     expect(json.status).toBe("SUCCESS");
     expect(json.message).toBe("OTP sent. Check your email.");
     expect(json.role).toBe("user");
+
+    // Regression guard (FU2-b): login/user must issue the fp_flow cookie
+    // (same `${clientToken}:${flowExpire}` format as register) with
+    // Path=/api/auth so /api/auth/verify-otp can read it. Previously the
+    // success response set NO cookie at all, so the login OTP flow could
+    // never complete in a real browser (verify-otp always 400s with
+    // "Missing flow cookie. Please login first.").
+    const setCookie = res.headers.get("Set-Cookie");
+    expect(setCookie).toBeTruthy();
+    expect(setCookie!).toContain("fp_flow=");
+    expect(setCookie!).toContain("Path=/api/auth;");
   });
 
   // ── Rate Limit ───────────────────────────────────────────────────────
