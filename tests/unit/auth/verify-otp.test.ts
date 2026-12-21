@@ -418,6 +418,78 @@ describe("POST /api/auth/verify-otp", () => {
     expect(json.role).toBe("user");
   });
 
+  // Regression (FU2-e): the register-branch user lookup used
+  // "ORDER BY created_at DESC NULLS LAST" against users — a column that does
+  // not exist (DB.md:44: users = user_id, username, password, email,
+  // session_version; created_at exists only on orders/otp_verifications), so
+  // every register verification 500'd ("column \"created_at\" does not
+  // exist"). Fix: deterministic "ORDER BY user_id DESC" — email is NOT
+  // unique (DB.md:44, until the FU3 UNIQUE decision) so duplicate rows are
+  // possible; under max-scan allocation a higher U#### ≈ newer, which
+  // approximates the original recency intent. NULLS LAST was moot (the PK
+  // is never null).
+  it("register-flow user lookup does not reference the phantom created_at column (FU2-e)", async () => {
+    const poolCalls: string[] = [];
+
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          poolCalls.push(strings.join("?"));
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "register",
+              purpose: "register",
+              recipient: "newuser@example.com",
+            }];
+          }
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("FROM users")) {
+            return [{ user_id: "U1006", session_version: 0 }];
+          }
+          return [];
+        },
+        {
+          begin: vi.fn(),
+          on: vi.fn(),
+          end: vi.fn(),
+          unsafe: vi.fn(async () => [{ session_version: 0 }]),
+        }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn().mockReturnValue({}),
+      createSessionCookie: vi.fn().mockReturnValue("fp_session=signed.value; Path=/; HttpOnly"),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+
+    const userLookup = poolCalls.find((s) => s.includes("FROM users"));
+    expect(userLookup).toBeTruthy();
+    // The users table has NO created_at column (DB.md:44) — referencing it
+    // is a deterministic 500 on every register verification.
+    expect(userLookup).not.toContain("created_at");
+    // Deterministic selection under duplicate emails (DB.md:44): order by
+    // the PK, which under max-scan allocation approximates recency.
+    expect(userLookup).toContain("ORDER BY user_id DESC");
+  });
+
   // ── Role mismatch ────────────────────────────────────────────────────
 
   it("returns 403 for role mismatch (request user, flow admin)", async () => {

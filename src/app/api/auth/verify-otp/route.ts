@@ -145,7 +145,14 @@ export async function POST(req: NextRequest) {
       // The user was created in the register route; we find them by email in the recipient field
       const recipient = record.recipient;
       if (recipient) {
-        const userResult = await pool`SELECT user_id, session_version FROM users WHERE email = ${recipient} ORDER BY created_at DESC NULLS LAST LIMIT 1`;
+        // FU2-e: was "ORDER BY created_at DESC NULLS LAST" — users has NO
+        // created_at column (DB.md:44; schema.ts), so this 500'd on every
+        // register verification. Deterministic selection instead: email is
+        // NOT unique (DB.md:44, pending the FU3 UNIQUE decision) so rows can
+        // duplicate; ordering by the PK is stable, and under max-scan id
+        // allocation a higher U#### ≈ newer (approximates recency). NULLS
+        // LAST was moot — the PK is never null.
+        const userResult = await pool`SELECT user_id, session_version FROM users WHERE email = ${recipient} ORDER BY user_id DESC LIMIT 1`;
         const userRows = userResult as unknown as Array<{ user_id: string; session_version: number }>;
         if (userRows.length === 0) {
           return NextResponse.json(
