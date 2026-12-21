@@ -200,8 +200,18 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Get current session_version from DB
-    const accountResult = await pool`SELECT session_version FROM ${derivedRole === "user" ? "users" : "admins"} WHERE ${derivedRole === "user" ? "user_id" : "admin_id"} = ${subjectId}`;
+    // Get current session_version from DB.
+    // NOTE: postgres.js tagged templates bind interpolated strings as $n
+    // parameter VALUES — interpolating the table/column name through the
+    // template produced "SELECT session_version FROM $1 WHERE $2 = $3"
+    // (syntax error → 500). Names are server-derived from flow_key, so use
+    // hardcoded variants via pool.unsafe with subjectId bound as $1
+    // (FIX2 precedent: users/me/patch).
+    const accountQuery =
+      derivedRole === "user"
+        ? "SELECT session_version FROM users WHERE user_id = $1"
+        : "SELECT session_version FROM admins WHERE admin_id = $1";
+    const accountResult = await pool.unsafe(accountQuery, [subjectId]);
     const accountRows = accountResult as unknown as Array<{ session_version: number }>;
 
     if (accountRows.length === 0) {

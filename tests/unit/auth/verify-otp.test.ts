@@ -308,12 +308,21 @@ describe("POST /api/auth/verify-otp", () => {
               recipient: "test@example.com",
             }];
           }
+          // Pre-fix the account query was a tagged template; keep the
+          // branch so this test passes with either implementation.
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("session_version")) {
             return [{ session_version: 0 }];
           }
           return [];
         },
-        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+        {
+          begin: vi.fn(),
+          on: vi.fn(),
+          end: vi.fn(),
+          // Post-fix the account session_version lookup goes through
+          // pool.unsafe (hardcoded table variant + $1 binding).
+          unsafe: vi.fn(async () => [{ session_version: 0 }]),
+        }
       ),
     }));
 
@@ -369,15 +378,21 @@ describe("POST /api/auth/verify-otp", () => {
               recipient: "newuser@example.com",
             }];
           }
-          // Matches both the register user lookup and the session_version
-          // query (the latter interpolates the table name, so "users" never
-          // appears in strings[0]).
           if (strings[0]?.includes("SELECT") && strings[0]?.includes("session_version")) {
+            // Register user lookup (SELECT list also contains
+            // "session_version"). The account session_version query now
+            // goes through pool.unsafe (hardcoded table variant), not the
+            // tagged template.
             return [{ user_id: "U1001", session_version: 0 }];
           }
           return [];
         },
-        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+        {
+          begin: vi.fn(),
+          on: vi.fn(),
+          end: vi.fn(),
+          unsafe: vi.fn(async () => [{ session_version: 0 }]),
+        }
       ),
     }));
 
@@ -514,10 +529,16 @@ describe("POST /api/auth/verify-otp", () => {
               recipient: "deleted@example.com",
             }];
           }
-          // Session version lookup returns empty (account deleted)
+          // Session version lookup returns empty (account deleted) — via
+          // the tagged template (pre-fix shape) or pool.unsafe (post-fix).
           return [];
         },
-        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+        {
+          begin: vi.fn(),
+          on: vi.fn(),
+          end: vi.fn(),
+          unsafe: vi.fn(async () => []),
+        }
       ),
     }));
 
@@ -540,6 +561,131 @@ describe("POST /api/auth/verify-otp", () => {
     expect(res.status).toBe(404);
     const json = await res.json();
     expect(json.message).toBe("Account not found.");
+  });
+
+  // ── SQL binding regression (FU2-c) ─────────────────────────────────────
+
+  it("binds the account session_version lookup via pool.unsafe (user variant)", async () => {
+    const unsafeCalls: Array<{ query: string; params: unknown[] }> = [];
+
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          if (strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "login:user:U1001",
+              purpose: "login",
+              recipient: "test@example.com",
+            }];
+          }
+          return [];
+        },
+        {
+          begin: vi.fn(),
+          on: vi.fn(),
+          end: vi.fn(),
+          unsafe: vi.fn(async (query: string, params?: unknown[]) => {
+            unsafeCalls.push({ query, params: Array.isArray(params) ? params : [] });
+            return [{ session_version: 0 }];
+          }),
+        }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn().mockReturnValue({}),
+      createSessionCookie: vi.fn().mockReturnValue("fp_session=signed.value; Path=/; HttpOnly"),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+
+    // Regression guard: postgres.js tagged templates bind interpolated
+    // strings as $n parameter VALUES (node_modules/postgres/src/build.js
+    // part()→value()), so interpolating the table/column name through the
+    // template produced "SELECT session_version FROM $1 WHERE $2 = $3"
+    // → syntax error → catch → 500. The fix uses hardcoded variants via
+    // pool.unsafe with subjectId bound as $1 (FIX2 precedent:
+    // users/me/patch). Names are server-derived literals — no injection.
+    expect(unsafeCalls).toHaveLength(1);
+    expect(unsafeCalls[0].query).toBe(
+      "SELECT session_version FROM users WHERE user_id = $1"
+    );
+    expect(unsafeCalls[0].params).toEqual(["U1001"]);
+  });
+
+  it("binds the account session_version lookup via pool.unsafe (admin variant)", async () => {
+    const unsafeCalls: Array<{ query: string; params: unknown[] }> = [];
+
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          if (strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 1,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+              client_token: "token",
+              flow_key: "login:admin:A1001",
+              purpose: "login",
+              recipient: "admin@example.com",
+            }];
+          }
+          return [];
+        },
+        {
+          begin: vi.fn(),
+          on: vi.fn(),
+          end: vi.fn(),
+          unsafe: vi.fn(async (query: string, params?: unknown[]) => {
+            unsafeCalls.push({ query, params: Array.isArray(params) ? params : [] });
+            return [{ session_version: 0 }];
+          }),
+        }
+      ),
+    }));
+
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn().mockReturnValue({}),
+      createSessionCookie: vi.fn().mockReturnValue("fp_session=signed.value; Path=/; HttpOnly"),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(true),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const req = makeVerifyRequest({ otp: "123456", role: "admin" }, "token:2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(200);
+
+    expect(unsafeCalls).toHaveLength(1);
+    expect(unsafeCalls[0].query).toBe(
+      "SELECT session_version FROM admins WHERE admin_id = $1"
+    );
+    expect(unsafeCalls[0].params).toEqual(["A1001"]);
   });
 });
 
