@@ -192,6 +192,17 @@ describe("POST /api/auth/login/admin", () => {
     expect(json.status).toBe("SUCCESS");
     expect(json.role).toBe("admin");
     expect(json.redirect).toBe("/login/admin");
+
+    // Regression guard (FU2-(b) class): login/admin must issue the fp_flow
+    // cookie (same `${clientToken}:${flowExpire}` format as login/user and
+    // register) with Path=/api/auth so /api/auth/verify-otp can resolve the
+    // OTP record (client_token → flow_key "login:admin:<id>"). Previously
+    // this response set NO cookie at all, so the admin login OTP flow could
+    // never complete in a real browser.
+    const setCookie = res.headers.get("Set-Cookie");
+    expect(setCookie).toBeTruthy();
+    expect(setCookie!).toContain("fp_flow=");
+    expect(setCookie!).toContain("Path=/api/auth;");
   });
 
   // ── Rate Limit ───────────────────────────────────────────────────────
