@@ -147,11 +147,15 @@ export async function POST(req: NextRequest) {
       if (recipient) {
         // FU2-e: was "ORDER BY created_at DESC NULLS LAST" — users has NO
         // created_at column (DB.md:44; schema.ts), so this 500'd on every
-        // register verification. Deterministic selection instead: email is
-        // NOT unique (DB.md:44, pending the FU3 UNIQUE decision) so rows can
-        // duplicate; ordering by the PK is stable, and under max-scan id
-        // allocation a higher U#### ≈ newer (approximates recency). NULLS
-        // LAST was moot — the PK is never null.
+        // register verification. Replacement rationale is DETERMINISM, not
+        // recency (bundle (c)): email is NOT unique (DB.md:44, pending the
+        // FU3 UNIQUE decision) so rows can duplicate; ordering by the PK
+        // gives a total, stable pick. The ordering is lexicographic, so
+        // "higher U#### ≈ newer" holds only within a 4-digit family — at
+        // the ####→##### boundary {U9999, U10000} ranks U9999 higher (ids.ts
+        // documents the widening). Whether to order by length(user_id) DESC
+        // or make email UNIQUE is deferred to FU3 — do NOT change the
+        // ORDER BY here. NULLS LAST was moot — the PK is never null.
         const userResult = await pool`SELECT user_id, session_version FROM users WHERE email = ${recipient} ORDER BY user_id DESC LIMIT 1`;
         const userRows = userResult as unknown as Array<{ user_id: string; session_version: number }>;
         if (userRows.length === 0) {
@@ -252,10 +256,14 @@ export async function POST(req: NextRequest) {
     response.headers.set("Set-Cookie", sessionCookie);
 
     // Clear flow cookie on success — append, not set: set() would replace
-    // the session cookie header set above.
+    // the session cookie header set above. The Path MUST match the issuer's
+    // (bundle (b)): RFC 6265 §5.2.3 cookie identity = name + domain + path,
+    // and all 4 fp_flow issuers (register, resend-otp, login/user,
+    // login/admin) set Path=/api/auth — a Path=/ clear targets a different
+    // cookie, so the dead flow token lingered until expiry.
     response.headers.append(
       "Set-Cookie",
-      "fp_flow=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
+      "fp_flow=; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT"
     );
 
     return response;

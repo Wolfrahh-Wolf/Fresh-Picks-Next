@@ -6,8 +6,12 @@
  *   transaction as the INSERT. Never `count+1` — FR-036 requires uniqueness
  *   after row deletions.
  * - PK uniqueness is the race guard: the CALLER retries the whole
- *   transaction ONCE on a 23505 conflict, re-allocating on the retry
+ *   transaction ONCE on a users_pkey conflict, re-allocating on the retry
  *   (never silently reuse an id); a second conflict must surface the error.
+ *   The retry is PK-scoped (bundle (a)): other UNIQUE violations — e.g.
+ *   uq_users_username, a plain unique index (0001_baseline.sql:19) — are
+ *   not retryable; re-allocating cannot fix them and retrying would waste
+ *   a transaction and skip an id number before the same error surfaces.
  *
  * Numeric-vs-lexicographic max: U#### ids grow numerically (U9999 → U10000),
  * so the scan extracts the digit run and casts to int in SQL. A
@@ -35,7 +39,7 @@ const USER_ID_START = 1001;
  * Must be called with the transaction client that will perform the INSERT
  * (DB.md:243 — allocation inside the same transaction). Returns the id
  * string; the caller binds it into the INSERT and relies on the PK for the
- * race guard (retry once via `isUniqueViolation`, else surface).
+ * race guard (retry once via `isUserPkViolation`, else surface).
  */
 export async function nextUserId(tx: TransactionSql): Promise<string> {
   const rows = await tx`
@@ -54,10 +58,34 @@ export async function nextUserId(tx: TransactionSql): Promise<string> {
 }
 
 /**
- * True if `err` is a Postgres unique violation (SQLSTATE 23505) — the PK
- * race signal that triggers the single retry mandated by DB.md:243.
- * Mirrors the detection pattern established in checkout/verify/route.ts.
+ * True if `err` is ANY Postgres unique violation (SQLSTATE 23505).
+ * Generic detector (mirrors the pattern established in
+ * checkout/verify/route.ts); the register retry is deliberately narrower —
+ * see `isUserPkViolation`.
  */
 export function isUniqueViolation(err: unknown): boolean {
   return (err as { code?: string } | null | undefined)?.code === "23505";
+}
+
+/**
+ * True if `err` is a `users` PRIMARY KEY race — SQLSTATE 23505 with
+ * constraint_name "users_pkey" (inline PK, 0001_baseline.sql:7; live
+ * pg_constraint confirms contype 'p'). This is the ONLY unique violation
+ * the register retry may act on (DB.md:243 retry-once; bundle (a)).
+ *
+ * postgres.js exposes the server's ErrorResponse field 'n' as
+ * `constraint_name` (src/protocol.js errorFields[110]; README: present
+ * "for errors about a specific object") — NOT `constraint` as
+ * node-postgres names it. The server sets that field for constraint-backed
+ * indexes (nbtinsert.c errtableconstraint); a plain UNIQUE INDEX
+ * (uq_users_username — no pg_constraint row) reports no constraint_name at
+ * all, so both a different value and an absent value correctly fail this
+ * check.
+ */
+export function isUserPkViolation(err: unknown): boolean {
+  const e = err as
+    | { code?: string; constraint_name?: string }
+    | null
+    | undefined;
+  return e?.code === "23505" && e.constraint_name === "users_pkey";
 }

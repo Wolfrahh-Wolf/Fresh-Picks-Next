@@ -13,7 +13,7 @@ import pool from "@/db";
 import { hashPassword } from "@/lib/auth";
 import redis, { ensureConnected } from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
-import { nextUserId, isUniqueViolation } from "@/lib/ids";
+import { nextUserId, isUserPkViolation } from "@/lib/ids";
 import crypto from "crypto";
 import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
 
@@ -153,10 +153,14 @@ export async function POST(req: NextRequest) {
     // Insert user into DB with hashed password.
     // user_id (FU2-d, spec-aligned): "U####" family allocated by max-scan
     // INSIDE this transaction (DB.md:58/:243, PRD FR-036 — no count+1, no
-    // random ids). PK uniqueness is the race guard: on a 23505 conflict
-    // retry ONCE, re-allocating (never silently reuse); a second conflict
-    // surfaces via the handler's error path. Account-creation timing is
-    // unchanged (FU3 decision pending).
+    // random ids). PK uniqueness is the race guard: on a users_pkey
+    // conflict retry ONCE, re-allocating (never silently reuse); a second
+    // conflict surfaces via the handler's error path. The retry is scoped
+    // to the PK (bundle (a)): other UNIQUE violations — e.g. the
+    // uq_users_username index (0001_baseline.sql:19), where a concurrent
+    // same-username race cannot be fixed by re-allocation — surface
+    // immediately instead of wasting a transaction + skipping an id.
+    // Account-creation timing is unchanged (FU3 decision pending).
     const createUser = async (): Promise<void> => {
       await pool.begin(async (tx) => {
         const userId = await nextUserId(tx);
@@ -170,8 +174,10 @@ export async function POST(req: NextRequest) {
     try {
       await createUser();
     } catch (err) {
-      if (isUniqueViolation(err)) {
-        await createUser(); // retry once (DB.md:243); second conflict surfaces
+      if (isUserPkViolation(err)) {
+        // PK race only (bundle (a)): retry once (DB.md:243), re-allocating;
+        // a second conflict — or any non-PK unique violation — surfaces.
+        await createUser();
       } else {
         throw err;
       }

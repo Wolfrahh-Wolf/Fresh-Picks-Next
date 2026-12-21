@@ -258,6 +258,8 @@ describe("POST /api/auth/register", () => {
   function makeIdAllocationMocks(options: {
     maxSeqQueue: number[];
     conflictCount: number;
+    /** Constraint/index name reported on the 23505 (default: users_pkey). */
+    conflictConstraint?: string;
   }) {
     const poolCalls: Array<{ sql: string; values: unknown[] }> = [];
     const txCalls: Array<{ sql: string; values: unknown[] }> = [];
@@ -277,11 +279,22 @@ describe("POST /api/auth/register", () => {
         if (sql.includes("INSERT INTO users")) {
           insertAttempts += 1;
           if (insertAttempts <= options.conflictCount) {
+            const constraint = options.conflictConstraint ?? "users_pkey";
             throw Object.assign(
               new Error(
-                'duplicate key value violates unique constraint "users_pkey"'
+                `duplicate key value violates unique constraint "${constraint}"`
               ),
-              { code: "23505" }
+              {
+                code: "23505",
+                // postgres.js exposes the server's ErrorResponse field 'n' as
+                // constraint_name (src/protocol.js errorFields[110]). The
+                // server sets it for constraint-backed indexes; a plain
+                // UNIQUE INDEX violation (uq_users_username — no pg_constraint
+                // row) carries no constraint_name at all. The mock reports the
+                // index name here — the scoped route check must reject it by
+                // VALUE either way (the ids tests cover the absent case).
+                constraint_name: constraint,
+              }
             );
           }
         }
@@ -406,6 +419,27 @@ describe("POST /api/auth/register", () => {
     expect(res.status).toBe(500);
     expect(mocks.begin).toHaveBeenCalledTimes(2); // no third attempt
     expect(mocks.getInsertAttempts()).toBe(2);
+  });
+
+  it("does not retry on a non-PK unique violation (username race)", async () => {
+    // Bundle (a): uq_users_username (migration 0001_baseline.sql:19) is a
+    // plain UNIQUE INDEX — a concurrent same-username race also raises
+    // 23505, but re-allocating a U#### cannot fix it. The retry must be
+    // scoped to users_pkey: this violation surfaces immediately (same 500
+    // outcome as before, minus a wasted transaction + skipped id number).
+    const mocks = makeIdAllocationMocks({
+      maxSeqQueue: [1005],
+      conflictCount: 2,
+      conflictConstraint: "uq_users_username",
+    });
+
+    const { POST: Route } = await import("@/app/api/auth/register/route");
+    const req = makeRequest(makeRegisterBody());
+    const res = await Route(req);
+
+    expect(res.status).toBe(500);
+    expect(mocks.begin).toHaveBeenCalledTimes(1); // NO retry for non-PK
+    expect(mocks.getInsertAttempts()).toBe(1); // no wasted insert/id-skip
   });
 
   // ── Rate Limit ───────────────────────────────────────────────────────

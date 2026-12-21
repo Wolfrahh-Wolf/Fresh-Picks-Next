@@ -357,6 +357,11 @@ describe("POST /api/auth/verify-otp", () => {
     const setCookies = res.headers.get("Set-Cookie");
     expect(setCookies).toContain("fp_session=");
     expect(setCookies).toContain("fp_flow="); // flow cookie cleared
+    // Bundle (b): the clear must match the issuer's cookie identity —
+    // RFC 6265 §5.2.3: name + domain + PATH. All 4 fp_flow issuers set
+    // Path=/api/auth; a Path=/ clear targets a different cookie, so the
+    // dead flow token lingers until expiry (≤10 min post-verify).
+    expect(setCookies).toContain("fp_flow=; Path=/api/auth");
   });
 
   // ── Success: register flow ───────────────────────────────────────────

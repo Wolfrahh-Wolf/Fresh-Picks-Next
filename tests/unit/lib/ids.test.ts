@@ -15,9 +15,12 @@
  * - the scan is guarded to U####-family rows (foreign-shaped ids, e.g. the
  *   disposable "U-<hex>" probe row, cannot poison the numeric max)
  * - isUniqueViolation: SQLSTATE 23505 detection (postgres.js error .code)
+ * - isUserPkViolation (bundle (a)): users_pkey-scoped PK race detection —
+ *   23505 + postgres.js constraint_name field; non-PK unique violations
+ *   (uq_users_username, a plain unique index) must NOT trigger the retry
  */
 import { describe, it, expect, vi } from "vitest";
-import { nextUserId, isUniqueViolation } from "@/lib/ids";
+import { nextUserId, isUniqueViolation, isUserPkViolation } from "@/lib/ids";
 
 type TxArg = Parameters<typeof nextUserId>[0];
 
@@ -92,6 +95,40 @@ describe("src/lib/ids", () => {
       expect(isUniqueViolation(new Error("boom"))).toBe(false);
       expect(isUniqueViolation(undefined)).toBe(false);
       expect(isUniqueViolation(null)).toBe(false);
+    });
+  });
+
+  describe("isUserPkViolation", () => {
+    it("detects users_pkey violations (23505 + constraint_name)", () => {
+      // postgres.js sets constraint_name from the server's ErrorResponse
+      // field 'n' (protocol.js errorFields[110]); the server reports it for
+      // constraint-backed indexes — users_pkey is an inline PRIMARY KEY
+      // (0001_baseline.sql:7; live pg_constraint contype 'p').
+      const err = Object.assign(
+        new Error('duplicate key value violates unique constraint "users_pkey"'),
+        { code: "23505", constraint_name: "users_pkey" }
+      );
+      expect(isUserPkViolation(err)).toBe(true);
+    });
+
+    it("returns false for non-PK constraints, absent constraint_name, other codes, and non-errors", () => {
+      // uq_users_username is a plain UNIQUE INDEX: value mismatch ...
+      const usernameIdx = Object.assign(new Error("dup username"), {
+        code: "23505",
+        constraint_name: "uq_users_username",
+      });
+      expect(isUserPkViolation(usernameIdx)).toBe(false);
+      // ... and the server omits constraint_name entirely for bare-index
+      // violations (errtableconstraint finds no pg_constraint row).
+      const bareIndex = Object.assign(new Error("dup username"), {
+        code: "23505",
+      });
+      expect(isUserPkViolation(bareIndex)).toBe(false);
+      const fk = Object.assign(new Error("fk violation"), { code: "23503" });
+      expect(isUserPkViolation(fk)).toBe(false);
+      expect(isUserPkViolation(new Error("boom"))).toBe(false);
+      expect(isUserPkViolation(undefined)).toBe(false);
+      expect(isUserPkViolation(null)).toBe(false);
     });
   });
 });
