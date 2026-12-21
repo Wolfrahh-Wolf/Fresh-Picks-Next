@@ -38,6 +38,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Register OTP flow** — completes end-to-end: `user_id` allocated via `src/lib/ids` max-scan (FR-036) replacing the missing-PK insert; verify-otp account query bound via explicit `pool.unsafe` SQL; phantom `created_at` ORDER BY (500) replaced with `ORDER BY user_id DESC` (2026-12-21)
 - **Login OTP flows (user + admin)** — complete end-to-end: `fp_flow` cookie now issued at login; `Path=/api/auth` on all issuers and clears so browsers store, send, and clear it (RFC 6265) (2026-12-21)
 - **Admin product stock PATCH** — SQL parameter-binding fix: SET clause built as whitelisted fragments with `$n` params (2026-12-21)
+- **Malformed JSON request bodies** — 15 API routes (auth login/register/verify-otp/change-password/reset/password-reset trees, users/me patch + password, cart items + item PATCH, products admin PATCH) now return **400** `Invalid request body` with the standard error envelope instead of 500 from an uncaught `SyntaxError` on `req.json()`; one negative unit test per route (295/295) (2026-12-21)
 
 ### Security
 
