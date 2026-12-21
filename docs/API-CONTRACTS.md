@@ -46,7 +46,9 @@ are recorded here; environment variable names are referenced only.
   `{"status": "SUCCESS" | "ERROR", "message": string}`. Unlike legacy, error responses use
   correct HTTP codes (legacy returned HTTP 200 + `status:"ERROR"` — fixed): 400 validation,
   401 unauthenticated, 403 forbidden, 404 not found, 409 conflict, 429 rate-limited, 500/502
-  server/dependency. Optional fields on 400: `field` (offending input), `errors` (field-level
+  server/dependency. A malformed JSON body is a transport parse failure, not field validation: routes
+  answer **400** + the standard envelope — never 500 (message varies by route; `Invalid request
+  body` is the majority). Optional fields on 400: `field` (offending input), `errors` (field-level
   list). 429 bodies add `retry_after` (seconds) and a `Retry-After` header.
 - **Rate limits (NFR-003, locked).** Login: 5 attempts / 15 min per account+IP. OTP verify:
   5 attempts / flow (counter in `otp_verifications.attempts`). OTP send: 3 / hour per email.
