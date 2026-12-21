@@ -3,6 +3,9 @@
  *
  * Return the authenticated user's profile data (excluding password).
  * 401 if not authenticated.
+ * 403 for admin sessions (API-CONTRACTS.md: "Admins must use
+ * /api/admin/me"; legacy performed no role check — the new app rejects
+ * admin sessions explicitly instead of falling through to 404).
  * 404 if user not found.
  */
 
@@ -20,7 +23,18 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const { subject_id, session_version } = sessionResult.payload;
+    const { subject_id, session_version, role } = sessionResult.payload;
+
+    // Admin sessions are rejected explicitly (API-CONTRACTS.md GET
+    // /api/users/me): legacy hit the users table with admin_id and got
+    // "User not found"; the contract requires a 403 pointing to the admin
+    // endpoint instead.
+    if (role === "admin") {
+      return NextResponse.json(
+        { status: "ERROR", message: "Admins must use /api/admin/me" },
+        { status: 403 }
+      );
+    }
 
     // Fetch user profile (exclude password)
     const rows = await pool`SELECT user_id, username, full_name, email, phone, address, session_version FROM users WHERE user_id = ${subject_id}`;
