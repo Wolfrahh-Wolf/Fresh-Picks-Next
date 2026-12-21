@@ -159,12 +159,12 @@ Redesigned: legacy stored the code in **plaintext** and a `payload` blob that co
 |---|---|---|---|---|
 | id | integer (serial) | NO | auto | PK |
 | client_token | varchar(48) | NO | — | per-client flow token (`secrets.token_urlsafe(16)`); in the new app it travels in the signed stateless cookie (ADR-0004), not a Flask `session` |
-| flow_key | varchar(128) | NO | — | `register` \| `password_change:{role}:{user_id}` \| `cancel_order:{role}:{order_id}` |
+| flow_key | varchar(128) | NO | — | `register` \| `login:user:<user_id>` \| `login:admin:<admin_id>` \| `password_change:{role}:{user_id}` \| `cancel_order:{role}:{order_id}` |
 | full_key | varchar(200) | NO | — | `{client_token}:{flow_key}`; **UNIQUE** — the verify / attempts / single-flow lookup key |
 | otp_hash | varchar(128) | NO | — | **NEW.** salted hash of the 6+ digit code (replaces legacy plaintext `otp_code varchar(10)`) |
 | otp_salt | varchar(32) | NO | — | **NEW.** random per-code salt |
 | recipient | varchar(256) | NO | — | email the code was sent to |
-| purpose | varchar(32) | NO | — | `register` / `password_change` / `cancel_order` |
+| purpose | varchar(32) | NO | — | `register` / `login` / `password_change` / `cancel_order` |
 | reference | varchar(128) | YES | NULL | e.g. order id for cancel flows |
 | expires_at | timestamptz | NO | — | `created_at + 10 minutes` (TTL); was legacy `Float` epoch |
 | created_at | timestamptz | NO | `now()` | was legacy `Float` epoch |

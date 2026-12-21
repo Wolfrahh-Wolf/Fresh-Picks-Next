@@ -10,6 +10,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Drizzle migration pipeline** — committed generated baseline migration (9 tables; journal + snapshot under `src/db/migrations/`); schema changes are generated with `npm run db:generate` and applied with `npm run db:migrate` (docs/DB.md "Migration workflow", docs/DEPLOYMENT.md "Database migrations"); fresh-DB migrate verified idempotent
 - **Redis connection regression tests** — 6 tests proving idempotent-connect behavior (deterministic fail-before/pass-after)
 - Unit test for multi-field `PATCH /api/users/me` contract
+- **OTP id allocation module** — `src/lib/ids`: numeric-aware max-scan over the text `user_id` column (FR-036), username/email family guard, in-transaction allocation, PK-scoped conflict retry (acts only on `users_pkey` violations) (2026-12-21)
+- **OTP flow test hardening** — cookie-attribute pins (HttpOnly/Path/SameSite on issue and clear) and SUBSTRING lookup SQL-shape pin (2026-12-21)
 
 ### Changed
 
@@ -33,6 +35,9 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **PATCH /api/users/me** — SQL parameter-binding bug: postgres.js binds tagged-template interpolations as `$n` VALUES; now builds whitelisted SET fragments and passes params via `pool.unsafe(query, params)`
 - **verify-otp** — session cookie `set` → `append` (the old `set()` dropped `fp_session`)
 - **Cart** — explicit `FALSE` writes for `is_free` until the live dev DB receives the column default (DDL is a scheduled follow-up)
+- **Register OTP flow** — completes end-to-end: `user_id` allocated via `src/lib/ids` max-scan (FR-036) replacing the missing-PK insert; verify-otp account query bound via explicit `pool.unsafe` SQL; phantom `created_at` ORDER BY (500) replaced with `ORDER BY user_id DESC` (2026-12-21)
+- **Login OTP flows (user + admin)** — complete end-to-end: `fp_flow` cookie now issued at login; `Path=/api/auth` on all issuers and clears so browsers store, send, and clear it (RFC 6265) (2026-12-21)
+- **Admin product stock PATCH** — SQL parameter-binding fix: SET clause built as whitelisted fragments with `$n` params (2026-12-21)
 
 ### Security
 
