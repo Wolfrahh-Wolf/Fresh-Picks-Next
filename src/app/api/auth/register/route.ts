@@ -13,6 +13,7 @@ import pool from "@/db";
 import { hashPassword } from "@/lib/auth";
 import redis, { ensureConnected } from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
+import { nextUserId, isUniqueViolation } from "@/lib/ids";
 import crypto from "crypto";
 import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
 
@@ -149,11 +150,32 @@ export async function POST(req: NextRequest) {
     // Build address from components
     const address = `${door}, ${street}, ${area}, ${pincode}`;
 
-    // Insert user into DB with hashed password
-    await pool`
-      INSERT INTO users (username, password, full_name, email, phone, address, session_version)
-      VALUES (${username}, ${hashedPassword}, ${fullName}, ${email.toLowerCase()}, ${phone}, ${address}, 0)
-    `;
+    // Insert user into DB with hashed password.
+    // user_id (FU2-d, spec-aligned): "U####" family allocated by max-scan
+    // INSIDE this transaction (DB.md:58/:243, PRD FR-036 — no count+1, no
+    // random ids). PK uniqueness is the race guard: on a 23505 conflict
+    // retry ONCE, re-allocating (never silently reuse); a second conflict
+    // surfaces via the handler's error path. Account-creation timing is
+    // unchanged (FU3 decision pending).
+    const createUser = async (): Promise<void> => {
+      await pool.begin(async (tx) => {
+        const userId = await nextUserId(tx);
+        await tx`
+          INSERT INTO users (user_id, username, password, full_name, email, phone, address, session_version)
+          VALUES (${userId}, ${username}, ${hashedPassword}, ${fullName}, ${email.toLowerCase()}, ${phone}, ${address}, 0)
+        `;
+      });
+    };
+
+    try {
+      await createUser();
+    } catch (err) {
+      if (isUniqueViolation(err)) {
+        await createUser(); // retry once (DB.md:243); second conflict surfaces
+      } else {
+        throw err;
+      }
+    }
 
     // Generate and store OTP
     const otp = generateOtp();
