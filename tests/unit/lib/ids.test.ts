@@ -58,9 +58,17 @@ describe("src/lib/ids", () => {
       // A lexicographic max would rank "U9999" above "U10000" ('9' > '1')
       // and hand out U10000 twice; the digit-run ::int max must yield the
       // next sequence, and padStart(4) must never truncate the widening id.
-      const { tx } = makeTx([[{ max_seq: 9999 }]]);
+      const { tx, calls } = makeTx([[{ max_seq: 9999 }]]);
 
       expect(await nextUserId(tx)).toBe("U10000");
+      // Bundle (d) / FLAG 1: the fake tx answers from the row queue and
+      // IGNORES the SQL text, so a regression to a lexicographic
+      // max(user_id) would still pass the assertion above. Pin the
+      // numeric cast in the query itself.
+      expect(calls[0].sql).toContain(
+        "SUBSTRING(user_id FROM '[0-9]+')::int"
+      );
+      expect(calls[0].sql).not.toMatch(/max\(\s*user_id\s*\)/);
     });
 
     it("starts at U1001 for an empty table (max_seq NULL)", async () => {

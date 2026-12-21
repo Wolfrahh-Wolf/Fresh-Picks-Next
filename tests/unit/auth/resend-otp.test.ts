@@ -134,5 +134,10 @@ describe("POST /api/auth/register/resend-otp", () => {
     expect(setCookie!).toContain("fp_flow=");
     expect(setCookie!).toContain("Path=/api/auth;");
     expect(setCookie!).not.toContain("Path=/api/auth/register");
+    // Bundle (e): pin the remaining fp_flow attributes (see register.test.ts
+    // for the per-attribute rationale).
+    expect(setCookie!).toContain("HttpOnly");
+    expect(setCookie!).toContain("Secure");
+    expect(setCookie!).toContain("SameSite=Lax");
   });
 });

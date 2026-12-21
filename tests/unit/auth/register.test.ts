@@ -242,6 +242,13 @@ describe("POST /api/auth/register", () => {
     // "Missing flow cookie. Please login first."
     expect(setCookie!).toContain("Path=/api/auth;");
     expect(setCookie!).not.toContain("Path=/api/auth/register");
+    // Bundle (e): pin the remaining fp_flow attributes. Losing any of them
+    // changes the security posture: no HttpOnly → readable by injected
+    // script; no Secure → sendable over plaintext HTTP; no SameSite=Lax →
+    // CSRF-exposed cross-site POSTs carry the flow token.
+    expect(setCookie!).toContain("HttpOnly");
+    expect(setCookie!).toContain("Secure");
+    expect(setCookie!).toContain("SameSite=Lax");
   });
 
   // ── Regression (FU2-d, spec-aligned): U#### max-scan user_id allocation ──

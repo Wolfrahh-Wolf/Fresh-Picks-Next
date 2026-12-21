@@ -289,6 +289,11 @@ describe("POST /api/auth/login/user", () => {
     expect(setCookie).toBeTruthy();
     expect(setCookie!).toContain("fp_flow=");
     expect(setCookie!).toContain("Path=/api/auth;");
+    // Bundle (e): pin the remaining fp_flow attributes (see register.test.ts
+    // for the per-attribute rationale).
+    expect(setCookie!).toContain("HttpOnly");
+    expect(setCookie!).toContain("Secure");
+    expect(setCookie!).toContain("SameSite=Lax");
   });
 
   // ── Rate Limit ───────────────────────────────────────────────────────
