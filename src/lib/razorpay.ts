@@ -17,8 +17,20 @@ interface RzpOrderResult {
   currency: string;
 }
 
+/**
+ * Structural view of the razorpay SDK client (razorpay 2.9.8).
+ *
+ * The SDK exposes the orders resource as `orders` (PLURAL) — verified
+ * against the installed package (dist/razorpay.js:46
+ * `orders: require('./resources/orders')(this.api)`; typings
+ * dist/razorpay.d.ts:65; methods fetch/create in
+ * dist/resources/orders.js) and the official docs (instance.orders.create
+ * / instance.orders.fetch). A singular `order` here would leave
+ * `client.order` undefined and every production create/fetch call would
+ * throw a TypeError — the test-mode stub masked this drift (R4).
+ */
 interface RazorpayClient {
-  order: {
+  orders: {
     create: (opts: Record<string, unknown>) => Promise<RzpOrderResult>;
     fetch: (id: string) => Promise<RzpOrderResult>;
   };
@@ -76,7 +88,7 @@ export async function createOrder(
   );
 
   const order = await Promise.race([
-    client.order.create({
+    client.orders.create({
       amount,
       currency: "INR",
       receipt,
@@ -152,7 +164,7 @@ export async function fetchOrder(
   }
 
   const client = getRzpClient();
-  const order = await client.order.fetch(orderId);
+  const order = await client.orders.fetch(orderId);
 
   return {
     id: String(order.id),

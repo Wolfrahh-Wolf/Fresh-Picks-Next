@@ -163,37 +163,56 @@ describe("Razorpay SDK wrapper", () => {
 
   it("throws when RAZORPAY_KEY_ID is missing in production", async () => {
     setupProdEnv();
-    process.env.RAZORPAY_KEY_SECRET = "test_secret";
-    // Clear NODE_ENV to not use stub path
-    vi.stubEnv("NODE_ENV", "production");
-
-    vi.resetModules();
-    const { createOrder: _createOrder } = await import("@/lib/razorpay");
-
     // Remove the key ID
     delete process.env.RAZORPAY_KEY_ID;
     vi.stubEnv("NODE_ENV", "production");
 
     vi.resetModules();
+    const { createOrder } = await import("@/lib/razorpay");
 
-    // Need to mock require for Razorpay to avoid import error
-    const _mockRazorpay = {
-      order: {
-        create: vi.fn().mockResolvedValue({
-          id: "order_prod_123",
-          amount: 10000,
-          currency: "INR",
-        }),
-        fetch: vi.fn().mockResolvedValue({
-          id: "order_prod_123",
-          amount: 10000,
-          currency: "INR",
-        }),
-      },
-    };
+    await expect(createOrder(10000, "fp_U1001_Morning", {})).rejects.toThrow(
+      "RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET must be set in production"
+    );
+  });
 
-    // Can't easily test this path due to require, but the stub path works
-    // This test validates the test mode path at least
+  // ── Production SDK shape pin (R4 regression: `orders` is PLURAL) ──────
+  //
+  // The wrapper used to declare and call `client.order.*` (singular). The
+  // installed razorpay 2.9.8 exposes the orders resource as `orders`
+  // (plural) — dist/razorpay.js:46, dist/razorpay.d.ts (orders entity),
+  // official docs (instance.orders.create / instance.orders.fetch). With
+  // the singular shape, `client.order` is undefined and every production
+  // create/fetch throws a TypeError — the test-mode stub masked this.
+  //
+  // The wrapper's production path builds the client via require("razorpay"),
+  // which vitest's module mocker does not intercept (a vi.doMock factory is
+  // bypassed; a previous attempt reached the real API and got 401), so the
+  // client cannot be injected without refactoring the wrapper. Instead this
+  // test constructs the REAL SDK client (no network at construction) and
+  // pins the resource contract the wrapper's RazorpayClient interface
+  // encodes — catching dependency upgrades or SDK-shape assumptions that
+  // drift from the plural `orders` resource.
+
+  it("real razorpay SDK exposes orders (plural), not order (singular)", async () => {
+    const mod = await import("razorpay");
+    const Razorpay = (mod.default ?? mod) as unknown as new (opts: {
+      key_id: string;
+      key_secret: string;
+    }) => Record<string, unknown>;
+
+    const client = new Razorpay({
+      key_id: "test_key",
+      key_secret: "test_secret",
+    });
+
+    const orders = client.orders as
+      | { create?: unknown; fetch?: unknown }
+      | undefined;
+    expect(typeof orders?.create).toBe("function");
+    expect(typeof orders?.fetch).toBe("function");
+    // The singular resource must NOT exist — the wrapper's old `order`
+    // shape (R4 drift) resolved to undefined here in production.
+    expect(client.order).toBeUndefined();
   });
 
   it("handles verifySignature with correct HMAC in production", async () => {
