@@ -205,4 +205,29 @@ describe("PATCH /api/users/me/patch", () => {
       "user-123",
     ]);
   });
+
+  // ── FU1: malformed JSON body ───────────────────────────────────────────
+
+  it("returns 400 with the generic envelope when the body is malformed JSON", async () => {
+    sessionState.result = {
+      valid: true,
+      payload: { subject_id: "user-123", session_version: 0 },
+    };
+    const { pool } = makePool();
+    const PATCH = await loadPatch(pool);
+
+    // FU1: session passes (and matches the DB session_version) so the handler
+    // reaches the body parse; req.json() then rejects with SyntaxError for a
+    // malformed body (as NextRequest does for "{invalid"). The handler must
+    // answer 400 with the generic envelope instead of 500.
+    const req = {
+      json: vi.fn().mockRejectedValue(new SyntaxError("Unexpected token i in JSON at position 1")),
+    } as unknown as NextRequest;
+    const res = await PATCH(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Invalid request body");
+  });
 });

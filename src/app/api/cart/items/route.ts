@@ -51,7 +51,15 @@ export async function POST(req: NextRequest) {
 
     // ── Parse and validate body ───────────────────────────────────
 
-    const body = (await req.json()) as { veg_id?: unknown; qty_g?: unknown };
+    let body: { veg_id?: unknown; qty_g?: unknown };
+    try {
+      body = (await req.json()) as { veg_id?: unknown; qty_g?: unknown };
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 },
+      );
+    }
     const vegId = body.veg_id;
     const qtyG = body.qty_g;
 

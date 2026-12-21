@@ -219,4 +219,28 @@ describe("PATCH /api/products/[veg_id]", () => {
     const json = await res.json();
     expect(json.message).toBe("Product not found");
   });
+
+  // ── FU1: malformed JSON body ───────────────────────────────────────────
+
+  it("returns 400 with the generic envelope when the body is malformed JSON", async () => {
+    adminSession();
+    const { pool } = makePool();
+    const PATCH = await loadPatch(pool);
+
+    // FU1: admin session passes so the handler reaches the body parse;
+    // req.json() then rejects with SyntaxError for a malformed body (as
+    // NextRequest does for "{invalid"). The handler must answer 400 with the
+    // generic envelope instead of letting the SyntaxError fall through to 500.
+    const req = {
+      json: vi.fn().mockRejectedValue(new SyntaxError("Unexpected token i in JSON at position 1")),
+    } as unknown as NextRequest;
+    const res = await PATCH(req, {
+      params: Promise.resolve({ veg_id: "V1001" }),
+    });
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Invalid request body");
+  });
 });

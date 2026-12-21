@@ -46,7 +46,15 @@ export async function PATCH(
 
   // ── Parse + validate body ─────────────────────────────────
 
-  const body = await req.json();
+  let body: Record<string, unknown>;
+  try {
+    body = (await req.json()) as Record<string, unknown>;
+  } catch {
+    return NextResponse.json(
+      { status: "ERROR", message: "Invalid request body" },
+      { status: 400 },
+    );
+  }
   const updates: Record<string, number> = {};
   const allowedKeys = new Set(["stock_g", "price_per_1000g", "validity_days"]);
 

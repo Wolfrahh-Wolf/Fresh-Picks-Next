@@ -40,7 +40,15 @@ export async function PATCH(req: NextRequest) {
       );
     }
 
-    const body = (await req.json()) as Record<string, unknown>;
+    let body: Record<string, unknown>;
+    try {
+      body = (await req.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
 
     const fullName = body.full_name as string | undefined;
     const email = body.email as string | undefined;

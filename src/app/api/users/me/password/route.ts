@@ -30,7 +30,15 @@ export async function PATCH(req: NextRequest) {
     }
 
     const { subject_id, session_version } = sessionResult.payload;
-    const body = (await req.json()) as Record<string, unknown>;
+    let body: Record<string, unknown>;
+    try {
+      body = (await req.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
     const oldPassword = body.old_password as string;
     const newPassword = body.new_password as string;
     const clientToken = body.client_token as string;

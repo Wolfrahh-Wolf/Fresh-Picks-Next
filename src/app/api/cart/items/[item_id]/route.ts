@@ -70,7 +70,15 @@ export async function PATCH(
 
     // ── Parse and validate body ───────────────────────────────────
 
-    const body = (await req.json()) as { qty_g?: unknown };
+    let body: { qty_g?: unknown };
+    try {
+      body = (await req.json()) as { qty_g?: unknown };
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 },
+      );
+    }
     const qtyG = body.qty_g;
 
     const qty = Number(qtyG);

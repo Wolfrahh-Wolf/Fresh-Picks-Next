@@ -313,5 +313,43 @@ describe("POST /api/cart/items", () => {
     const json = await res.json();
     expect(json.message).toBe("Product not found: V9999");
   });
+
+  // ── FU1: malformed JSON body ───────────────────────────────────────────
+
+  it("returns 400 with the generic envelope when the body is malformed JSON", async () => {
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    // FU1: session passes so the handler reaches the body parse; req.json()
+    // then rejects with SyntaxError for a malformed body (as NextRequest does
+    // for "{invalid"). The handler must answer 400 with the generic envelope
+    // instead of letting the SyntaxError fall through to 500.
+    cookieToken.value = "valid.token";
+    const req = {
+      json: vi.fn().mockRejectedValue(new SyntaxError("Unexpected token i in JSON at position 1")),
+      headers: new Map(),
+      cookies: vi.fn().mockReturnValue({ get: vi.fn().mockReturnValue({ value: "valid.token" }) }),
+      nextUrl: { pathname: "/api/cart/items" },
+    } as unknown as NextRequest;
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Invalid request body");
+  });
 });
 
