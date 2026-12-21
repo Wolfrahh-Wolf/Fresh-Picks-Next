@@ -233,6 +233,13 @@ describe("POST /api/auth/register", () => {
     const setCookie = res.headers.get("Set-Cookie");
     expect(setCookie).toBeTruthy();
     expect(setCookie!).toContain("fp_flow=");
+    // Regression guard (FU2-a): the flow cookie must also be sent to
+    // /api/auth/verify-otp. Path=/api/auth/register fails RFC 6265
+    // path-match against /api/auth/verify-otp, so the browser never
+    // returns the cookie and verification always 400s with
+    // "Missing flow cookie. Please login first."
+    expect(setCookie!).toContain("Path=/api/auth;");
+    expect(setCookie!).not.toContain("Path=/api/auth/register");
   });
 
   // ── Rate Limit ───────────────────────────────────────────────────────

@@ -196,7 +196,10 @@ export async function POST(req: NextRequest) {
 
     response.headers.set(
       "Set-Cookie",
-      `fp_flow=${flowCookie}; Path=/api/auth/register; HttpOnly; Secure; SameSite=Lax; Expires=${new Date(flowExpire).toUTCString()}`
+      // Path=/api/auth (not /api/auth/register): RFC 6265 path-match means
+      // /api/auth/register would NOT match /api/auth/verify-otp, so the
+      // browser would never return the cookie to the verify endpoint.
+      `fp_flow=${flowCookie}; Path=/api/auth; HttpOnly; Secure; SameSite=Lax; Expires=${new Date(flowExpire).toUTCString()}`
     );
 
     return response;
