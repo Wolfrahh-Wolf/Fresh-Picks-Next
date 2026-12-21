@@ -97,19 +97,28 @@ export async function PATCH(
 
   // ── Build dynamic UPDATE ──────────────────────────────────
 
+  // Column names are whitelisted above (allowedKeys — fixed list, no user
+  // input), so they may be interpolated into the SQL text; every value
+  // must stay a bound $n parameter.
   const columns = Object.keys(updates);
-  const setClauses = columns.map(
-    (col, i) => `"${col}" = $${i + 1}`,
-  );
-  const setSql = setClauses.join(", ");
+  const setClauses: string[] = [];
+  const values: number[] = [];
+
+  for (const col of columns) {
+    setClauses.push(`"${col}" = $${values.length + 1}`);
+    values.push(updates[col]);
+  }
+
+  const queryParams = [...values, veg_id];
+  const query = `UPDATE products SET ${setClauses.join(", ")} WHERE veg_id = $${queryParams.length} RETURNING veg_id, category, name, stock_g, price_per_1000g, tag, validity_days`;
 
   try {
-    const result = await pool`
-      UPDATE products
-      SET ${setSql}
-      WHERE veg_id = ${veg_id}
-      RETURNING veg_id, category, name, stock_g, price_per_1000g, tag, validity_days
-    `;
+    // NOTE: postgres.js tagged templates bind interpolated strings as $n
+    // parameter VALUES — a dynamic SET clause passed through the template
+    // produced "UPDATE products SET $1 WHERE veg_id = $2" (syntax error →
+    // 500 for every valid body). It must go through pool.unsafe() with
+    // explicit $n bindings (FIX2 precedent: users/me/patch).
+    const result = await pool.unsafe(query, queryParams);
 
     if (!result || result.length === 0) {
       return NextResponse.json(
