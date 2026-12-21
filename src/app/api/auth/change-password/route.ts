@@ -79,11 +79,24 @@ export async function POST(req: NextRequest) {
 
     // ── Parse body ────────────────────────────────────────────────
 
-    const { old_password, new_password, otp_code } = (await req.json()) as {
+    let body: {
       old_password?: string;
       new_password?: string;
       otp_code?: string;
     };
+    try {
+      body = (await req.json()) as {
+        old_password?: string;
+        new_password?: string;
+        otp_code?: string;
+      };
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+    const { old_password, new_password, otp_code } = body;
 
     if (!old_password || !new_password || !otp_code) {
       return NextResponse.json(

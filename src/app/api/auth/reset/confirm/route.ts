@@ -39,10 +39,22 @@ function timingSafeCompare(a: string, b: string): boolean {
 // ┘ POST handler
 export async function POST(req: NextRequest) {
   try {
-    const { token, new_password } = (await req.json()) as {
+    let body: {
       token?: string;
       new_password?: string;
     };
+    try {
+      body = (await req.json()) as {
+        token?: string;
+        new_password?: string;
+      };
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+    const { token, new_password } = body;
 
     if (!token || !new_password) {
       return NextResponse.json(

@@ -15,7 +15,15 @@ import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json()) as Record<string, unknown>;
+    let body: Record<string, unknown>;
+    try {
+      body = (await req.json()) as Record<string, unknown>;
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
     const clientTokenInput = body.client_token as string | undefined;
 
     // Get client token from cookie or body

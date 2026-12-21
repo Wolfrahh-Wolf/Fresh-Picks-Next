@@ -48,7 +48,16 @@ async function checkRateLimit(email: string): Promise<boolean> {
 // ┘ POST handler
 export async function POST(req: NextRequest) {
   try {
-    const { email } = (await req.json()) as { email?: string };
+    let body: { email?: string };
+    try {
+      body = (await req.json()) as { email?: string };
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+    const { email } = body;
 
     if (!email || !validateEmail(email)) {
       return NextResponse.json(

@@ -140,4 +140,29 @@ describe("POST /api/auth/register/resend-otp", () => {
     expect(setCookie!).toContain("Secure");
     expect(setCookie!).toContain("SameSite=Lax");
   });
+
+  // ── FU1: malformed JSON body ───────────────────────────────────────────
+
+  it("returns 400 with the generic envelope when the body is malformed JSON", async () => {
+    mockDependencies();
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/register/resend-otp/route");
+
+    // FU1: a malformed body makes req.json() reject with SyntaxError (as
+    // NextRequest does for "{invalid"). The handler must answer 400 with the
+    // generic envelope instead of letting the SyntaxError fall through to 500.
+    const req = {
+      json: vi.fn().mockRejectedValue(new SyntaxError("Unexpected token i in JSON at position 1")),
+      // The route reads req.cookies.get("fp_flow") as a property.
+      cookies: { get: vi.fn().mockReturnValue(undefined) },
+      nextUrl: { pathname: "/api/auth/register/resend-otp" },
+    } as unknown as NextRequest;
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Invalid request body");
+  });
 });

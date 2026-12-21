@@ -55,10 +55,22 @@ async function checkRateLimit(key: string): Promise<{ allowed: boolean }> {
 // ┘ POST handler
 export async function POST(req: NextRequest) {
   try {
-    const { username, password } = (await req.json()) as {
+    let body: {
       username?: string;
       password?: string;
     };
+    try {
+      body = (await req.json()) as {
+        username?: string;
+        password?: string;
+      };
+    } catch {
+      return NextResponse.json(
+        { status: "ERROR", message: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+    const { username, password } = body;
 
     if (!username || !password) {
       return NextResponse.json(

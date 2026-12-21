@@ -764,6 +764,37 @@ describe("POST /api/auth/verify-otp", () => {
     );
     expect(unsafeCalls[0].params).toEqual(["A1001"]);
   });
+
+  // ── FU1: malformed JSON body ───────────────────────────────────────────
+
+  it("returns 400 with the generic envelope when the body is malformed JSON", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolReturns([]) }));
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn(),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    // FU1: a malformed body makes req.json() reject with SyntaxError (as
+    // NextRequest does for "{invalid"). The handler must answer 400 with the
+    // generic envelope instead of letting the SyntaxError fall through to 500.
+    const req = {
+      json: vi.fn().mockRejectedValue(new SyntaxError("Unexpected token i in JSON at position 1")),
+    } as unknown as NextRequest;
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Invalid request body");
+  });
 });
 
 
