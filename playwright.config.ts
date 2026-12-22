@@ -15,6 +15,14 @@ export default defineConfig({
   // Folder for test artifacts (screenshots, videos, traces).
   outputDir: "test-results/e2e",
 
+  // Seed/tear down the shared E2E test user once per run. Playwright
+  // starts the top-level webServer below BEFORE globalSetup and stops it
+  // AFTER globalTeardown, so the dev server is already up when global
+  // setup runs. Both files resolve the DB like auth.setup.ts
+  // (DATABASE_URL wins; .env POSTGRES_* fallback).
+  globalSetup: "./tests/e2e/global-setup.ts",
+  globalTeardown: "./tests/e2e/global-teardown.ts",
+
   // Run tests in parallel; limit to 2 workers to keep resource usage low.
   fullyParallel: true,
   workers: process.env.CI ? 2 : 1,

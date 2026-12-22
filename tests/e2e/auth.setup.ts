@@ -39,10 +39,14 @@ function loadEnv(): Record<string, string> {
 const env = loadEnv();
 Object.assign(process.env, env);
 
-// ── DB pool (hardcoded from .env) ────────────────────────────────────
+// ── DB pool — honors DATABASE_URL (Dockerized-dev recipe), falls back to
+//    the .env POSTGRES_* connection (plain .env recipe). Mirrors src/db's
+//    env resolution. .env carries no DATABASE_URL key, so a shell-exported
+//    DATABASE_URL survives the Object.assign above.
 
 const db = postgres(
-  `postgresql://${env.POSTGRES_USER}:${env.POSTGRES_PASSWORD}@${env.POSTGRES_HOST}:${env.POSTGRES_PORT}/${env.POSTGRES_DB}`,
+  process.env.DATABASE_URL ??
+    `postgresql://${env.POSTGRES_USER}:${env.POSTGRES_PASSWORD}@${env.POSTGRES_HOST}:${env.POSTGRES_PORT}/${env.POSTGRES_DB}`,
   { max: 5 }
 );
 
