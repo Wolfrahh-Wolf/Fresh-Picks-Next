@@ -23,6 +23,10 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Unit test infrastructure** — Node 24-compatible env stubbing (`vi.stubEnv` instead of `process.env` descriptor writes), Next 16 async `cookies()` mocks, ESM stub imports, webhook header casing; **E2E specs** aligned to current UI (heading targets, empty-cart heading role, cookieless contexts via `clearCookies`, shared accordion/sticky-offset helper in `tests/e2e/shop-helpers.ts`)
 - **Playwright config** — project-level `timeout` moved out of the `use:` block (fixed TS2769 typecheck error)
 - Versions verified aligned: Node 24 (`.nvmrc` / engines / CI / Dockerfile), Next 16.5.1, @playwright/test 1.65.2, drizzle-orm 0.45.4
+- `.gitignore` — added `test-results/` so Playwright artifacts no longer dirty `git status` (2026-12-22)
+- **GET /api/users/me** — code aligned to API-CONTRACTS/DESIGN: admin-role sessions now get the documented 403 (`Admins must use /api/admin/me`) before any DB lookup; +7 unit tests (2026-12-22)
+- **Checkout order-ID allocation** — legacy in-route `generateOrderId` migrated to `nextOrderId` in `src/lib/ids`: numeric max-scan over ALL retained rows (no soft-delete filter — `ORD####` is never reused, DB.md), in-transaction per-attempt allocation, retry-once scoped to `orders_pkey` conflicts (2026-12-22)
+- **E2E infrastructure** — `auth.setup.ts` honors `DATABASE_URL` (matching `src/db`); `globalSetup`/`globalTeardown` wired into `playwright.config.ts`; `global-setup.ts` refreshed to the real 10-column `users` schema (idempotent fixed-id `U-E2E-001` seed, bcrypt cost 12); `pool.end()` added to global teardown to prevent hangs (2026-12-22)
 
 ### Fixed
 
@@ -39,6 +43,8 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Login OTP flows (user + admin)** — complete end-to-end: `fp_flow` cookie now issued at login; `Path=/api/auth` on all issuers and clears so browsers store, send, and clear it (RFC 6265) (2026-12-21)
 - **Admin product stock PATCH** — SQL parameter-binding fix: SET clause built as whitelisted fragments with `$n` params (2026-12-21)
 - **Malformed JSON request bodies** — 15 API routes (auth login/register/verify-otp/change-password/reset/password-reset trees, users/me patch + password, cart items + item PATCH, products admin PATCH) now return **400** `Invalid request body` with the standard error envelope instead of 500 from an uncaught `SyntaxError` on `req.json()`; one negative unit test per route (295/295) (2026-12-21)
+- **Razorpay stub** — `order` → `orders` (plural) to match the real SDK client interface; call sites updated and real-assertion + SDK shape-pin tests added (2026-12-22)
+- **Checkout stock check** — the affected-row count of the no-RETURNING stock UPDATE was read via result `.length` (always empty for such statements → 0), so **every purchase 409'd "items are no longer available" against a real DB — checkout could never succeed**; now reads the driver's `result.count ?? 0`; test doubles made faithful to the real driver shape and a mutation-proven regression test pins the read (2026-12-22)
 
 ### Security
 
