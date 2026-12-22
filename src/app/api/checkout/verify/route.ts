@@ -328,9 +328,13 @@ export async function POST(req: NextRequest): Promise<NextResponse> {
             WHERE veg_id = ${item.item_id} AND stock_g >= ${item.qty_g}
           `;
 
-          // Check if any rows were affected
-          // postgres.js returns the result; check length for UPDATE
-          const affected = (result as unknown as { length?: number })?.length ?? 0;
+          // postgres.js 4.x resolves a no-RETURNING statement to an EMPTY
+          // rows array (Result extends Array); the affected-row count comes
+          // from the server's CommandComplete tag and is exposed on
+          // Result.count — reading `.length` here would ALWAYS be 0 and
+          // reject every purchase (F1, fixed 2026-12-22). `?? 0` keeps the
+          // check fail-closed.
+          const affected = result.count ?? 0;
           if (affected === 0) {
             throw new Error(`INSUFFICIENT_STOCK:${item.item_id}`);
           }

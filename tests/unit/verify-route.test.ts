@@ -455,7 +455,10 @@ describe("POST /api/checkout/verify", () => {
         if (query.includes("delivery_boys")) {
           return [{ boy_id: "B001", name: "John", phone: "9999999999" }];
         }
-        if (query.includes("UPDATE products")) return [{ affected: 1 }]; // stock decrement OK
+        // F2-faithful double: the real postgres.js Result for a no-RETURNING
+        // UPDATE is an EMPTY rows array with the affected count on `.count`
+        // (Result extends Array; count comes from CommandComplete).
+        if (query.includes("UPDATE products")) return Object.assign([], { count: 1 }); // stock decrement OK
         if (query.includes("order_items")) {
           return [
             { item_id: "V1001", name: "Tomato", qty_g: 500, price_at_order: 40, is_free: false },
@@ -592,8 +595,11 @@ describe("POST /api/checkout/verify", () => {
   it("returns 409 when stock is insufficient", async () => {
     vi.doMock("@/db", () => {
       // Every query returns []: the idempotency check finds no existing
-      // order, and UPDATE products affects 0 rows → INSUFFICIENT_STOCK.
-      const tx = async function pool(_strings: TemplateStringsArray, ..._vals: unknown[]) {
+      // order. UPDATE products returns the faithful no-RETURNING Result —
+      // empty rows + count 0 → INSUFFICIENT_STOCK (F2-faithful double).
+      const tx = async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+        const query = strings[0] || "";
+        if (query.includes("UPDATE products")) return Object.assign([], { count: 0 });
         return [];
       };
       return {
@@ -687,7 +693,8 @@ describe("POST /api/checkout/verify", () => {
       if (query.includes("delivery_boys")) {
         return [{ boy_id: "B001", name: "John", phone: "9999999999" }];
       }
-      if (query.includes("UPDATE products")) return [{ affected: 1 }]; // stock decrement OK
+      // F2-faithful double: empty rows + count on the Result (see success test).
+      if (query.includes("UPDATE products")) return Object.assign([], { count: 1 }); // stock decrement OK
       if (query.includes("INSERT INTO orders (")) {
         dbState.insertOrderIds.push(String(vals[0]));
         if (dbState.paymentIdConflict && dbState.insertOrderIds.length === 1) {
