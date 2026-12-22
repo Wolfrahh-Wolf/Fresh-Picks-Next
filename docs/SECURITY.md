@@ -90,7 +90,7 @@ Owner: architect (reviewed with security-auditor). Status: draft
 ### Server-authoritative values (FR-013/FR-014; fixes N9)
 
 - Prices, line totals, and the grand total are **always recomputed from current database data** in `OrderService.placeOrder`; client-supplied prices/totals are ignored. Money is integer paise (`amount = round(cart_total * 100)`).
-- **No oversell:** stock is decremented per line by conditional atomic `UPDATE … SET stock_g = stock_g - :qty WHERE stock_g >= :qty` inside one Postgres transaction; 0 affected rows → `409 Insufficient stock for <name>` and the whole transaction rolls back. Never clamp to 0, never a partial order (legacy decremented without a check and clamped at 0).
+- **No oversell:** stock is decremented per line by conditional atomic `UPDATE … SET stock_g = stock_g - :qty WHERE stock_g >= :qty` inside one Postgres transaction; 0 affected rows → `409 One or more items are no longer available in the requested quantity.` and the whole transaction rolls back. Never clamp to 0, never a partial order (legacy decremented without a check and clamped at 0).
 - Identity: the acting user id always comes from the verified session — never from the request body.
 
 ### Input validation (locked stack has no zod)
@@ -189,7 +189,7 @@ Owner: architect (reviewed with security-auditor). Status: draft
 | N5 | high | Plaintext OTP stored in DB (`otp_code varchar(10)`, `models.py:236`) | `otp_hash` + `otp_salt` only (DB.md) | § Authentication → Registration |
 | N6 | high | Live SendGrid key hardcoded in three script files | No secrets in code or scripts; env-only; `.env.example` names only | § Data Classification → Secrets |
 | N8 | medium | `session_version` bumped only on password reset; change left old sessions valid; column was ORM-only with a latent `AttributeError` (`main_routes.py:437`) | Real `session_version` columns on `users` and `admins`; bumped on login, change, **and** reset → every older cookie 401 | § Authentication → Session model |
-| N9 | medium | No stock check on cart add or checkout; decrement clamped at 0 (oversell) (`main_routes.py:1237-1265, 1495-1556`) | Atomic conditional decrement in one transaction; 0 rows → `409 Insufficient stock for <name>`; never clamp, never partial order | § Trust Boundaries → Server-authoritative values |
+| N9 | medium | No stock check on cart add or checkout; decrement clamped at 0 (oversell) (`main_routes.py:1237-1265, 1495-1556`) | Atomic conditional decrement in one transaction; 0 rows → `409 One or more items are no longer available in the requested quantity.`; never clamp, never partial order | § Trust Boundaries → Server-authoritative values |
 | N10 | medium | Mail config snapshotted from `os.environ` at import (two sources of truth) + placeholder fallback sender (`mail_service.py:21-32, 129`) | Single validated config object built once at startup (`src/lib/config`, instrumentation hook); missing values fail boot naming the variable; no placeholder fallback (NFR-004) | ARCHITECTURE → Config integrity (NFR-004) |
 
 ### Open questions

@@ -143,7 +143,7 @@ Three roles: **anonymous**, **user** (logged-in customer), **admin** (store oper
    - `Minimum order amount is ₹100`
    - `Cart is empty`
    - 409 `Cart locked: checkout in progress` — on any `POST`/`PATCH`/`DELETE` cart mutation while a pending checkout is active (15-min TTL)
-   - 409 `Insufficient stock for <name>` — **new-app change:** legacy clamped the quantity to 0 and silently continued; the new app **surfaces the failure and rolls back the whole transaction** (no items removed, no stock changes); cart unchanged; error alert in the summary card
+   - 409 `One or more items are no longer available in the requested quantity.` — **new-app change:** legacy clamped the quantity to 0 and silently continued; the new app **surfaces the failure and rolls back the whole transaction** (no items removed, no stock changes); cart unchanged; error alert in the summary card
    - 502 `Razorpay order creation failed. Please try again later.`
    - `Checkout session expired. Please start over.` — the 15-min pending TTL lapsed between order creation and verify; the user must start checkout over
    - `Payment verification failed - invalid signature`
@@ -258,7 +258,7 @@ Five-state wizard; `pageTitle` and step indicator (`[1, 2, 3, 5]`) update per st
 - **Step 3 — "Review Your Order":** invoice preview (`renderInvoicePreview`) + summary totals + **Checkout** button.
 - **Checkout in flight:** button label "Connecting…" (spinner) during `POST /api/checkout/razorpay-order` → Razorpay UI → "Verifying…" (spinner) during `POST /api/checkout/verify`.
 - **Step 5 — "Order Confirmed":** confirmation + receipt download (server PDF, ADR-0002 — legacy's client-side html2pdf path does not carry over, OQ-8).
-- **Fixed state — 409 insufficient stock:** `Insufficient stock for <name>` at checkout: the failure is **surfaced** (legacy clamped to 0) and the **whole transaction rolls back**; cart unchanged; error alert in the summary card.
+- **Fixed state — 409 insufficient stock:** `One or more items are no longer available in the requested quantity.` at checkout: the failure is **surfaced** (legacy clamped to 0) and the **whole transaction rolls back**; cart unchanged; error alert in the summary card.
 - **Fixed state — cart lock:** 409 `Cart locked: checkout in progress` on any cart mutation while a pending checkout is active (15-min TTL); shown as toast/alert, mutation not applied.
 - **Fixed state — expired checkout:** `Checkout session expired. Please start over.` when the 15-min pending TTL lapses before verify; user restarts checkout.
 - **States:** empty — `#emptyCartState`: 🛒 + "Your cart is empty" + "Add some fresh vegetables to get started!" + "Browse Products" (`bi-basket`) → `/shop`; loading — button spinners + grid fade; error — the exact strings listed in U3; success — step 5; permission-denied — 401 → `/login/user`, admin → 403.

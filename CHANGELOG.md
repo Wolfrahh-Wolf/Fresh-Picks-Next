@@ -27,6 +27,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **GET /api/users/me** — code aligned to API-CONTRACTS/DESIGN: admin-role sessions now get the documented 403 (`Admins must use /api/admin/me`) before any DB lookup; +7 unit tests (2026-12-22)
 - **Checkout order-ID allocation** — legacy in-route `generateOrderId` migrated to `nextOrderId` in `src/lib/ids`: numeric max-scan over ALL retained rows (no soft-delete filter — `ORD####` is never reused, DB.md), in-transaction per-attempt allocation, retry-once scoped to `orders_pkey` conflicts (2026-12-22)
 - **E2E infrastructure** — `auth.setup.ts` honors `DATABASE_URL` (matching `src/db`); `globalSetup`/`globalTeardown` wired into `playwright.config.ts`; `global-setup.ts` refreshed to the real 10-column `users` schema (idempotent fixed-id `U-E2E-001` seed, bcrypt cost 12); `pool.end()` added to global teardown to prevent hangs (2026-12-22)
+- **Spec docs aligned** — API-CONTRACTS/SECURITY/DESIGN updated to the implemented users/me 200 shape and the generic checkout 409 message per push-gate owner decision (F6/F9) (2026-12-22)
 
 ### Fixed
 
