@@ -660,9 +660,7 @@ describe("POST /api/checkout/verify", () => {
     );
     const res = await POST(req);
 
-    // API-CONTRACTS.md: atomic decrement failed (0 rows) → 409. The route's
-    // message text differs from the contract's "Insufficient stock for
-    // <name>" — flagged as follow-up, test aligned to implemented behavior.
+    // API-CONTRACTS.md: atomic decrement failed (0 rows) → 409 generic message (contract aligned, F9).
     expect(res.status).toBe(409);
     const json = await res.json();
     expect(json.message).toBe("One or more items are no longer available in the requested quantity.");
