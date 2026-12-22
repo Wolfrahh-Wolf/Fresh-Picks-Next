@@ -19,6 +19,8 @@
  *   (never reuses the collided id), a second orders_pkey conflict surfaces
  *   after exactly ONE retry, and a non-PK unique violation
  *   (uq_orders_razorpay_payment_id) surfaces immediately without retry
+ * - Stock affected-row read pinned to Result.count (F1 regression): for a
+ *   no-RETURNING UPDATE the count wins over rows length
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -661,6 +663,89 @@ describe("POST /api/checkout/verify", () => {
     // API-CONTRACTS.md: atomic decrement failed (0 rows) → 409. The route's
     // message text differs from the contract's "Insufficient stock for
     // <name>" — flagged as follow-up, test aligned to implemented behavior.
+    expect(res.status).toBe(409);
+    const json = await res.json();
+    expect(json.message).toBe("One or more items are no longer available in the requested quantity.");
+  });
+
+  // ── F1 regression: the stock affected-row read is Result.count ─────────
+
+  it("pins the no-RETURNING stock UPDATE read: Result.count wins over rows length (F1)", async () => {
+    // F1 (reviewer 2026-12-22): the stock UPDATE has NO RETURNING, so
+    // postgres.js 4.x resolves it to an EMPTY rows array and the
+    // affected-row count lives on Result.count. The route once read
+    // `.length` (always 0) → every purchase 409'd against a real DB.
+    //
+    // The faithful-double conversion of the success tests already proves
+    // count=1 → 200. This test additionally pins the READ itself with a
+    // deliberately driver-impossible shape: a NON-EMPTY rows array with
+    // count 0, so `.length` (1) and `.count` (0) DISAGREE. The route must
+    // trust `.count` → INSUFFICIENT_STOCK → 409. If the read regresses to
+    // `.length`, the decrement would "succeed" and the response would be
+    // 200 — this test then FAILS.
+    const tx = async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+      const query = strings[0] || "";
+      if (query.includes("UPDATE products")) {
+        return Object.assign([{ stock_g: 500 }], { count: 0 }); // length 1, count 0
+      }
+      return [];
+    };
+    vi.doMock("@/db", () => ({
+      default: Object.assign(tx, {
+        begin: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
+        on: vi.fn(),
+        end: vi.fn(),
+      }),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/razorpay", () => ({
+      verifySignature: vi.fn().mockReturnValue(true),
+      fetchOrder: vi.fn().mockResolvedValue({ id: "test_order_123", amount: 10000, currency: "INR" }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        get: vi.fn().mockResolvedValue(
+          JSON.stringify({
+            slot: "Morning",
+            razorpay_order_id: "test_order_123",
+            amount_paise: 10000,
+            created_at: new Date().toISOString(),
+          })
+        ),
+      },
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      cartService: {
+        getCartItems: vi.fn().mockResolvedValue({
+          status: "SUCCESS",
+          total: 100,
+          items: [{ item_id: "V1001", name: "Tomato", qty_g: 500, price_per_1000g: 40, is_free: false }],
+          freebie: { applicable: false, trigger_amount: 50000, paid_total: 100 },
+        }),
+        getPaidTotal: vi.fn().mockReturnValue(100),
+      },
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/checkout/verify/route");
+
+    const req = makeVerifyRequest(
+      {
+        razorpay_order_id: "test_order_123",
+        razorpay_payment_id: "pay_count_read",
+        razorpay_signature: "good_signature",
+      },
+      "valid.token"
+    );
+    const res = await POST(req);
+
+    // count 0 → INSUFFICIENT_STOCK → 409 — even though rows.length is 1.
     expect(res.status).toBe(409);
     const json = await res.json();
     expect(json.message).toBe("One or more items are no longer available in the requested quantity.");
