@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { hashPassword } from "@/lib/auth";
 import crypto from "crypto";
+import { delSessionVersionKey } from "@/lib/session-version";
 
 export async function POST(req: NextRequest) {
   try {
@@ -119,6 +120,9 @@ export async function POST(req: NextRequest) {
         session_version = session_version + 1
       WHERE user_id = ${user.user_id}
     `;
+    // Mandatory cache-invalidation hook (FU3 § B2) — DEL directly after the
+    // UPDATE so cached versions die with the bump (≤60s TTL bounds the race).
+    await delSessionVersionKey("users", user.user_id);
 
     return NextResponse.json(
       {

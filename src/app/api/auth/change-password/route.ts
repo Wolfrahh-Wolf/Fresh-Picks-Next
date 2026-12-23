@@ -19,6 +19,7 @@ import { verifyPassword } from "@/lib/auth";
 import { verifyOtpCode, isOtpExpired } from "@/lib/otp";
 import redis, { ensureConnected } from "@/lib/redis";
 import { parseSession } from "@/lib/session";
+import { delSessionVersionKey } from "@/lib/session-version";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -219,6 +220,9 @@ export async function POST(req: NextRequest) {
       UPDATE users SET password = ${newHash}, session_version = ${newVersion}
       WHERE user_id = ${userId}
     `;
+    // Mandatory cache-invalidation hook (FU3 § B2) — DEL directly after the
+    // UPDATE so cached versions die with the bump (≤60s TTL bounds the race).
+    await delSessionVersionKey("users", userId);
 
     // Delete the OTP record (single-use)
     await pool`DELETE FROM otp_verifications WHERE flow_key = ${flowKeyPattern}`;

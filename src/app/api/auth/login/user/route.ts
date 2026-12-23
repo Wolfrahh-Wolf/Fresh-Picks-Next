@@ -15,6 +15,7 @@ import redis, { ensureConnected } from "@/lib/redis";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
 import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
+import { delSessionVersionKey } from "@/lib/session-version";
 
 // ── Rate limiter (Redis-backed) ────────────────────────────────────────
 
@@ -159,6 +160,9 @@ export async function POST(req: NextRequest) {
 
     // Bump session_version to invalidate other sessions
     await pool`UPDATE users SET session_version = session_version + 1 WHERE user_id = ${foundUserId}`;
+    // Mandatory cache-invalidation hook (FU3 § B2) — DEL directly after the
+    // UPDATE so cached versions die with the bump (≤60s TTL bounds the race).
+    await delSessionVersionKey("users", foundUserId);
 
     // Send OTP email (never logs plaintext OTP)
     const emailResult = await sendOtpLoginEmail(foundEmail, otp);

@@ -24,12 +24,20 @@ function makeLoginRequest(body: Record<string, unknown>, headers: Record<string,
   } as unknown as NextRequest;
 }
 
+// FU3 commit 2a: spy on the mandatory session-version cache-invalidation
+// hook (delSessionVersionKey) so success-path tests can pin the DEL call.
+const delVersionKey = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session-version", () => ({
+  delSessionVersionKey: delVersionKey,
+}));
+
 // ── Setup ──────────────────────────────────────────────────────────────────
 
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("NODE_ENV", "development");
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
+  delVersionKey.mockClear();
 });
 
 afterEach(() => {
@@ -278,6 +286,11 @@ describe("POST /api/auth/login/user", () => {
     expect(json.status).toBe("SUCCESS");
     expect(json.message).toBe("OTP sent. Check your email.");
     expect(json.role).toBe("user");
+
+    // FU3 commit 2a: login bumps session_version to invalidate other
+    // sessions — the bump site must DEL the cached version directly
+    // after the UPDATE (§ B2 mandatory hook).
+    expect(delVersionKey).toHaveBeenCalledWith("users", "U1001");
 
     // Regression guard (FU2-b): login/user must issue the fp_flow cookie
     // (same `${clientToken}:${flowExpire}` format as register) with

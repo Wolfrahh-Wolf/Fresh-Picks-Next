@@ -19,6 +19,13 @@ vi.mock("@/lib/session", () => ({
   getSessionFromRequest: vi.fn(async () => sessionState.result),
 }));
 
+// FU3 commit 2a: spy on the mandatory session-version cache-invalidation
+// hook (delSessionVersionKey) so success-path tests can pin the DEL call.
+const delVersionKey = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session-version", () => ({
+  delSessionVersionKey: delVersionKey,
+}));
+
 function makePool() {
   return Object.assign(
     async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) { return []; },
@@ -63,5 +70,72 @@ describe("PATCH /api/users/me/password", () => {
     const json = await res.json();
     expect(json.status).toBe("ERROR");
     expect(json.message).toBe("Invalid request body");
+  });
+
+  // ── FU3 commit 2a: session_version bump cache-invalidation hook ─────────
+
+  it("bumps session_version and DELs the cached key on success", async () => {
+    delVersionKey.mockClear();
+    sessionState.result = {
+      valid: true,
+      payload: { subject_id: "U1001", session_version: 0 },
+    };
+
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          const sql = strings[0] ?? "";
+          if (sql.includes("SELECT password, session_version, email FROM users")) {
+            return [
+              {
+                password: "$2b$12$currenthash",
+                session_version: 0,
+                email: "test@example.com",
+              },
+            ];
+          }
+          if (sql.includes("FROM otp_verifications")) {
+            return [
+              {
+                id: 1,
+                otp_hash: "hash",
+                otp_salt: "salt",
+                expires_at: new Date(Date.now() + 600000),
+                attempts: 0,
+                flow_key: "password-change:user:U1001",
+              },
+            ];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+      hashPassword: vi.fn().mockResolvedValue("hashed"),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { PATCH } = await import("@/app/api/users/me/password/route");
+
+    const req = {
+      json: vi.fn().mockResolvedValue({
+        old_password: "OldPass1!",
+        new_password: "NewPass1!",
+        client_token: "tok",
+      }),
+    } as unknown as NextRequest;
+    const res = await PATCH(req);
+
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.status).toBe("SUCCESS");
+    // § B2 mandatory hook: DEL directly after the bump UPDATE.
+    expect(delVersionKey).toHaveBeenCalledWith("users", "U1001");
   });
 });

@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { hashPassword } from "@/lib/auth";
 import crypto from "crypto";
+import { delSessionVersionKey } from "@/lib/session-version";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -156,6 +157,9 @@ export async function POST(req: NextRequest) {
       UPDATE users SET password = ${newHash}, session_version = ${newVersion}
       WHERE user_id = ${typedUserRows[0].user_id}
     `;
+    // Mandatory cache-invalidation hook (FU3 § B2) — DEL directly after the
+    // UPDATE so cached versions die with the bump (≤60s TTL bounds the race).
+    await delSessionVersionKey("users", typedUserRows[0].user_id);
 
     // ── Single-use: delete the token ─────────────────────────────
 

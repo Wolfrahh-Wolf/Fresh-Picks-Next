@@ -18,6 +18,7 @@ import { getSessionFromRequest } from "@/lib/session";
 import pool from "@/db";
 import { verifyPassword, hashPassword } from "@/lib/auth";
 import { isOtpExpired, hasAttemptsExceeded } from "@/lib/otp";
+import { delSessionVersionKey } from "@/lib/session-version";
 
 export async function PATCH(req: NextRequest) {
   try {
@@ -155,6 +156,9 @@ export async function PATCH(req: NextRequest) {
         session_version = session_version + 1
       WHERE user_id = ${subject_id}
     `;
+    // Mandatory cache-invalidation hook (FU3 § B2) — DEL directly after the
+    // UPDATE so cached versions die with the bump (≤60s TTL bounds the race).
+    await delSessionVersionKey("users", subject_id);
 
     // Delete OTP (single-use)
     await pool`DELETE FROM otp_verifications WHERE id = ${otpRecord.id}`;

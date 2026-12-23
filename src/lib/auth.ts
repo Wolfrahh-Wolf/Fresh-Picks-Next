@@ -73,17 +73,6 @@ export function timingSafeCompare(a: string, b: string): boolean {
   return crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 }
 
-/**
- * Check if a session_version matches the current DB value.
- * If versions differ → session is stale (user was logged out elsewhere).
- */
-export function checkSessionVersion(
-  sessionVersion: number,
-  dbVersion: number
-): boolean {
-  return sessionVersion === dbVersion;
-}
-
 // ── Bcrypt cost ────────────────────────────────────────────────────────────
 
 export const BCRYPT_COST_FACTOR = BCRYPT_COST;

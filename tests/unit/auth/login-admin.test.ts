@@ -22,9 +22,17 @@ function makeLoginRequest(body: Record<string, unknown>, headers: Record<string,
   } as unknown as NextRequest;
 }
 
+// FU3 commit 2a: spy on the mandatory session-version cache-invalidation
+// hook (delSessionVersionKey) so success-path tests can pin the DEL call.
+const delVersionKey = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session-version", () => ({
+  delSessionVersionKey: delVersionKey,
+}));
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("NODE_ENV", "development");
+  delVersionKey.mockClear();
 });
 
 afterEach(() => {
@@ -192,6 +200,10 @@ describe("POST /api/auth/login/admin", () => {
     expect(json.status).toBe("SUCCESS");
     expect(json.role).toBe("admin");
     expect(json.redirect).toBe("/login/admin");
+
+    // FU3 commit 2a: admin login bumps session_version — the bump site must
+    // DEL the cached version directly after the UPDATE (§ B2 mandatory hook).
+    expect(delVersionKey).toHaveBeenCalledWith("admins", "A1001");
 
     // Regression guard (FU2-(b) class): login/admin must issue the fp_flow
     // cookie (same `${clientToken}:${flowExpire}` format as login/user and

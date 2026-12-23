@@ -15,6 +15,7 @@ import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
 import { loginRateLimit } from "@/lib/rate-limit";
 import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
+import { delSessionVersionKey } from "@/lib/session-version";
 
 export async function POST(req: NextRequest) {
   try {
@@ -117,6 +118,9 @@ export async function POST(req: NextRequest) {
 
     // Bump session_version
     await pool`UPDATE admins SET session_version = session_version + 1 WHERE admin_id = ${foundAdminId}`;
+    // Mandatory cache-invalidation hook (FU3 § B2) — DEL directly after the
+    // UPDATE so cached versions die with the bump (≤60s TTL bounds the race).
+    await delSessionVersionKey("admins", foundAdminId);
 
     // Send OTP email (never logs plaintext OTP)
     await sendOtpLoginEmail(foundEmail, otp);

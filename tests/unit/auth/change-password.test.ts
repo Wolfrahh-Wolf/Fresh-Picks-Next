@@ -32,6 +32,13 @@ vi.mock("next/headers", () => ({
   })),
 }));
 
+// FU3 commit 2a: spy on the mandatory session-version cache-invalidation
+// hook (delSessionVersionKey) so success-path tests can pin the DEL call.
+const delVersionKey = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/session-version", () => ({
+  delSessionVersionKey: delVersionKey,
+}));
+
 function makeChangePasswordRequest(
   body: Record<string, unknown>,
   sessionToken: string | undefined
@@ -496,6 +503,7 @@ describe("POST /api/auth/change-password", () => {
   // ── Success ──────────────────────────────────────────────────────────
 
   it("returns 200 on successful password change", async () => {
+    delVersionKey.mockClear();
     vi.doMock("@/db", () => ({
       default: Object.assign(
         async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
@@ -556,6 +564,11 @@ describe("POST /api/auth/change-password", () => {
     const json = await res.json();
     expect(json.status).toBe("SUCCESS");
     expect(json.message).toBe("Password changed successfully");
+
+    // FU3 commit 2a: password change bumps session_version — the bump site
+    // must DEL the cached version directly after the UPDATE (§ B2 mandatory
+    // hook).
+    expect(delVersionKey).toHaveBeenCalledWith("users", "U1001");
   });
 
   // ── FU1: malformed JSON body ───────────────────────────────────────────
