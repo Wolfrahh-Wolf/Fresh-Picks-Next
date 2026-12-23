@@ -55,6 +55,11 @@ Rules:
 - **No key rotation after cutover** (user lock, OQ-5) — the legacy Razorpay/Resend/SMTP keys keep working as-is.
 - Missing or unknown values **fail boot naming the variable** (NFR-004; ARCHITECTURE config integrity).
 
+### Stub flags — dev/E2E only, never production
+
+- **`RAZORPAY_STUB`** (optional, default OFF; documented in `.env.example`): set to exactly `true` (lowercase) — per-session shell export — to activate the Razorpay test stub under `next dev`: no real Razorpay API calls, orders get `test_order_*` ids. Unset or any other value (`false`/`TRUE`/`1`/…) uses the real SDK path (fail-closed). Production builds **structurally disable** the stub: `next build` bakes `NODE_ENV="production"`, the stub branch is compiled out, and it is unreachable under any deployment env even if the flag is set. **Never set this flag in production.**
+- **`MAILER_PROVIDER=stub`** (dev recipe; no new flag — the provider read already survives compilation): activates the console-logging mailer stub under `next dev`. A production build bakes `NODE_ENV="production"` → the `sendEmail` guard keeps its fatal throw and the stub send is unreachable; a production deployment with `MAILER_PROVIDER=stub` fails loudly (FATAL) on every send. **Never set in production** — use `smtp` or `resend`.
+
 ## Build & CI/CD Pipeline
 
 ### Dockerfile (multi-stage)

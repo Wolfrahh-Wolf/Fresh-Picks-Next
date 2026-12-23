@@ -28,6 +28,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Checkout order-ID allocation** — legacy in-route `generateOrderId` migrated to `nextOrderId` in `src/lib/ids`: numeric max-scan over ALL retained rows (no soft-delete filter — `ORD####` is never reused, DB.md), in-transaction per-attempt allocation, retry-once scoped to `orders_pkey` conflicts (2026-12-22)
 - **E2E infrastructure** — `auth.setup.ts` honors `DATABASE_URL` (matching `src/db`); `globalSetup`/`globalTeardown` wired into `playwright.config.ts`; `global-setup.ts` refreshed to the real 10-column `users` schema (idempotent fixed-id `U-E2E-001` seed, bcrypt cost 12); `pool.end()` added to global teardown to prevent hangs (2026-12-22)
 - **Spec docs aligned** — API-CONTRACTS/SECURITY/DESIGN updated to the implemented users/me 200 shape and the generic checkout 409 message per push-gate owner decision (F6/F9) (2026-12-22)
+- **Razorpay stub gate → explicit runtime flag** — the 4 compile-time-baked `NODE_ENV === "test"` gates in `src/lib/razorpay.ts` replaced with `RAZORPAY_STUB === "true" && NODE_ENV !== "production"` (fail-closed: exactly lowercase `"true"` enables; default OFF; `next build` bakes production → stub branch compiled out) — activates the stub under `next dev` with zero real Razorpay API calls (closes the RES R9 runtime-allocation named gap); `.env.example` + `docs/DEPLOYMENT.md` document the flag (2026-12-23)
 
 ### Fixed
 
@@ -46,6 +47,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Malformed JSON request bodies** — 15 API routes (auth login/register/verify-otp/change-password/reset/password-reset trees, users/me patch + password, cart items + item PATCH, products admin PATCH) now return **400** `Invalid request body` with the standard error envelope instead of 500 from an uncaught `SyntaxError` on `req.json()`; one negative unit test per route (295/295) (2026-12-21)
 - **Razorpay stub** — `order` → `orders` (plural) to match the real SDK client interface; call sites updated and real-assertion + SDK shape-pin tests added (2026-12-22)
 - **Checkout stock check** — the affected-row count of the no-RETURNING stock UPDATE was read via result `.length` (always empty for such statements → 0), so **every purchase 409'd "items are no longer available" against a real DB — checkout could never succeed**; now reads the driver's `result.count ?? 0`; test doubles made faithful to the real driver shape and a mutation-proven regression test pins the read (2026-12-22)
+- **Mailer stub guard** — the `sendEmail` guard's inner condition `NODE_ENV !== "test"` is compile-time-baked under Turbopack: under `next dev` NODE_ENV bakes `"development"` → the FATAL throw fired unconditionally → the stub return was unreachable → the documented `MAILER_PROVIDER=stub` dev recipe broke every send. Polarity flipped to `NODE_ENV === "production"` → throw (message byte-identical; zero routing changes; `checkMailerHealth` untouched); first direct `sendEmail` coverage added (pins P1–P5) (2026-12-23)
 
 ### Security
 
