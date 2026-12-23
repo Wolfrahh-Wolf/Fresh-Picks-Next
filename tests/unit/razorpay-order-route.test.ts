@@ -222,6 +222,10 @@ describe("POST /api/checkout/razorpay-order", () => {
       // Exercise the stub order path so a valid slot reaches a non-400
       // response (40 < 500 minimum would 400 before slot acceptance matters).
       vi.stubEnv("NODE_ENV", "test");
+      // D5 fixture adaptation: the stub gate is now the explicit runtime flag
+      // RAZORPAY_STUB === "true" (razorpay.ts:79) — set it for the stub path
+      // this test exercises (assertions unchanged).
+      vi.stubEnv("RAZORPAY_STUB", "true");
 
       vi.resetModules();
       const { POST } = await import("@/app/api/checkout/razorpay-order/route");
@@ -301,6 +305,10 @@ describe("POST /api/checkout/razorpay-order", () => {
 
     // Stub order path + lowered minimum so the happy path reaches createOrder
     vi.stubEnv("NODE_ENV", "test");
+    // D5 fixture adaptation: the stub gate is now the explicit runtime flag
+    // RAZORPAY_STUB === "true" (razorpay.ts:79) — set it for the stub path
+    // this test exercises (assertions unchanged).
+    vi.stubEnv("RAZORPAY_STUB", "true");
     process.env.MINIMUM_ORDER_AMOUNT = "50";
 
     vi.resetModules();
@@ -350,6 +358,10 @@ describe("POST /api/checkout/razorpay-order", () => {
     // Stub order path + lowered minimum — asserts the stub path returns 200
     // (see comment below); the 502 path needs createOrder to throw.
     vi.stubEnv("NODE_ENV", "test");
+    // D5 fixture adaptation: the stub gate is now the explicit runtime flag
+    // RAZORPAY_STUB === "true" (razorpay.ts:79) — set it for the stub path
+    // this test exercises (assertions unchanged).
+    vi.stubEnv("RAZORPAY_STUB", "true");
     process.env.MINIMUM_ORDER_AMOUNT = "50";
 
     vi.resetModules();
