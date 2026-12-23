@@ -40,6 +40,7 @@
  * too.
  */
 
+import type { SessionPayload } from "@/lib/session";
 import pool from "@/db";
 import redis, { ensureConnected } from "@/lib/redis";
 
@@ -147,6 +148,28 @@ export async function isSessionVersionCurrent(
   }
 
   return dbVersion === cookieVersion;
+}
+
+/**
+ * Payload-shaped wrapper for routes that already hold a parsed session
+ * (FU3 commit 2b): maps the cookie's role to its subject table —
+ * `"admin"` → `admins`, every other role → `users` — and delegates to
+ * `isSessionVersionCurrent`.
+ *
+ * Admin routes call this AFTER their role gate (only `admins` rows are ever
+ * consulted there); customer routes pass user payloads. A false verdict
+ * (stale version or missing subject row) means the route must answer 401
+ * "Session expired. Please log in again."
+ */
+export async function isSessionPayloadCurrent(
+  payload: SessionPayload
+): Promise<boolean> {
+  const table: SessionTable = payload.role === "admin" ? "admins" : "users";
+  return isSessionVersionCurrent(
+    table,
+    payload.subject_id,
+    payload.session_version
+  );
 }
 
 /**

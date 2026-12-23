@@ -51,6 +51,15 @@ vi.mock("next/headers", () => ({
   })),
 }));
 
+// FU3 commit 2b: the route calls isSessionPayloadCurrent(payload) right after
+// parseSession; a false verdict (stale session_version) must 401 before any
+// payment-verification logic.
+const versionState = vi.hoisted(() => ({ current: true }));
+
+vi.mock("@/lib/session-version", () => ({
+  isSessionPayloadCurrent: vi.fn(async () => versionState.current),
+}));
+
 function makeVerifyRequest(
   body: Record<string, unknown>,
   sessionToken: string | undefined
@@ -79,6 +88,7 @@ beforeEach(() => {
   dbState.insertOrderIds = [];
   dbState.ordersPkConflicts = 0;
   dbState.paymentIdConflict = false;
+  versionState.current = true;
 });
 
 afterEach(() => {
@@ -161,6 +171,41 @@ describe("POST /api/checkout/verify", () => {
     expect(res.status).toBe(401);
     const json = await res.json();
     expect(json.message).toBe("Unauthorized");
+  });
+
+  it("returns 401 when the session_version is stale (FU3 commit 2b)", async () => {
+    // Cookie passes parseSession but carries a bumped session_version —
+    // rejected before any payment verification.
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockResolvedValue({
+        valid: true,
+        payload: {
+          subject_id: "U1001",
+          role: "user",
+          session_version: 5,
+          exp: "2099-01-01T00:00:00.000Z",
+        },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: { get: vi.fn() },
+    }));
+    versionState.current = false;
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/checkout/verify/route");
+
+    const req = makeVerifyRequest(
+      { razorpay_order_id: "test_order_123", razorpay_payment_id: "pay_abc", razorpay_signature: "sig" },
+      "stale.token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Session expired. Please log in again.");
   });
 
   // ── Body validation ──────────────────────────────────────────────────

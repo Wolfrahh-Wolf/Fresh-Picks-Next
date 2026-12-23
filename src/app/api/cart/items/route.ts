@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import cartService from "@/lib/cart";
 import { parseSession } from "@/lib/session";
+import { isSessionPayloadCurrent } from "@/lib/session-version";
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,6 +34,15 @@ export async function POST(req: NextRequest) {
     if (!parsed.valid || !parsed.payload?.subject_id) {
       return NextResponse.json(
         { status: "ERROR", message: "Unauthorized" },
+        { status: 401 },
+      );
+    }
+
+    // FU3 commit 2b: per-request session_version check (ADR-0004) — a
+    // bumped/stale cookie is rejected here, before any business logic.
+    if (!(await isSessionPayloadCurrent(parsed.payload))) {
+      return NextResponse.json(
+        { status: "ERROR", message: "Session expired. Please log in again." },
         { status: 401 },
       );
     }

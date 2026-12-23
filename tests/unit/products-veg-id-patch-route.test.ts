@@ -35,6 +35,15 @@ vi.mock("@/lib/cache", () => ({
   },
 }));
 
+// FU3 commit 2b: the route calls isSessionPayloadCurrent(payload) after the
+// admin role gate; a false verdict (stale session_version) must 401 before
+// any body parse / UPDATE.
+const versionState = vi.hoisted(() => ({ current: true }));
+
+vi.mock("@/lib/session-version", () => ({
+  isSessionPayloadCurrent: vi.fn(async () => versionState.current),
+}));
+
 interface PoolOptions {
   updateResult?: Array<Record<string, unknown>>;
 }
@@ -103,6 +112,7 @@ describe("PATCH /api/products/[veg_id]", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     sessionState.result = null;
+    versionState.current = true;
   });
 
   // ── Auth ───────────────────────────────────────────────────────────────
@@ -129,6 +139,24 @@ describe("PATCH /api/products/[veg_id]", () => {
     });
 
     expect(res.status).toBe(403);
+  });
+
+  it("returns 401 when the admin session_version is stale (FU3 commit 2b)", async () => {
+    // Admin role passes the role gate, but the cookie's session_version is
+    // stale — rejected before any body parse / UPDATE.
+    adminSession();
+    versionState.current = false;
+    const { pool } = makePool();
+    const PATCH = await loadPatch(pool);
+
+    const res = await PATCH(makePatchRequest({ stock_g: 100 }), {
+      params: Promise.resolve({ veg_id: "V1001" }),
+    });
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Session expired. Please log in again.");
   });
 
   // ── Validation ─────────────────────────────────────────────────────────

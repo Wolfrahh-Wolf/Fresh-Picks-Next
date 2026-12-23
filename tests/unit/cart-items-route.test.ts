@@ -28,6 +28,16 @@ vi.mock("next/headers", () => ({
   })),
 }));
 
+// FU3 commit 2b: the route calls isSessionPayloadCurrent(payload) right after
+// parseSession; a false verdict (stale session_version) must 401 before any
+// cart/business logic. The static mock keeps the real module (and its Redis/DB
+// connections) out of the unit test entirely.
+const versionState = vi.hoisted(() => ({ current: true }));
+
+vi.mock("@/lib/session-version", () => ({
+  isSessionPayloadCurrent: vi.fn(async () => versionState.current),
+}));
+
 function makeCartRequest(
   body: Record<string, unknown>,
   sessionToken: string | undefined
@@ -47,6 +57,7 @@ beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("NODE_ENV", "development");
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
+  versionState.current = true;
 });
 
 afterEach(() => {
@@ -103,6 +114,39 @@ describe("POST /api/cart/items", () => {
     expect(res.status).toBe(401);
     const json = await res.json();
     expect(json.message).toBe("Unauthorized");
+  });
+
+  it("returns 401 when the session_version is stale (FU3 commit 2b)", async () => {
+    // Cookie passes parseSession but carries a bumped session_version.
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockResolvedValue({
+        valid: true,
+        payload: {
+          subject_id: "U1001",
+          role: "user",
+          session_version: 5,
+          exp: "2099-01-01T00:00:00.000Z",
+        },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      default: {
+        isCheckoutPending: vi.fn().mockResolvedValue(false),
+        upsertItem: vi.fn(),
+      },
+    }));
+    versionState.current = false;
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/cart/items/route");
+
+    const req = makeCartRequest({ veg_id: "V1001", qty_g: 500 }, "stale.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Session expired. Please log in again.");
   });
 
   // ── Checkout pending ─────────────────────────────────────────────────

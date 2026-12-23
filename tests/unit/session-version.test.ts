@@ -49,6 +49,7 @@ vi.mock("@/db", () => ({
 
 import {
   isSessionVersionCurrent,
+  isSessionPayloadCurrent,
   delSessionVersionKey,
   sessionVersionKey,
   SESSION_VERSION_TTL_SECONDS,
@@ -204,5 +205,47 @@ describe("delSessionVersionKey — mandatory bump hook", () => {
     ).resolves.toBeUndefined();
 
     errSpy.mockRestore();
+  });
+});
+
+// ── FU3 commit 2b: payload-shaped wrapper ──────────────────────────────────
+
+describe("isSessionPayloadCurrent — role→table mapping", () => {
+  const basePayload = {
+    subject_id: "U0001",
+    role: "user" as const,
+    session_version: 5,
+    exp: "2099-01-01T00:00:00.000Z",
+  };
+
+  it("maps role \"user\" to the users table and its cache key", async () => {
+    redisState.get.mockResolvedValue("5");
+
+    expect(await isSessionPayloadCurrent(basePayload)).toBe(true);
+
+    expect(redisState.get).toHaveBeenCalledWith("sess:ver:users:U0001");
+    expect(dbState.queries).toHaveLength(0);
+  });
+
+  it("maps role \"admin\" to the admins table and its cache key", async () => {
+    redisState.get.mockResolvedValue("7");
+
+    expect(
+      await isSessionPayloadCurrent({
+        ...basePayload,
+        subject_id: "A0001",
+        role: "admin",
+        session_version: 7,
+      })
+    ).toBe(true);
+
+    expect(redisState.get).toHaveBeenCalledWith("sess:ver:admins:A0001");
+    expect(dbState.queries).toHaveLength(0);
+  });
+
+  it("propagates a stale verdict (cookie version ≠ cached version)", async () => {
+    redisState.get.mockResolvedValue("9");
+
+    expect(await isSessionPayloadCurrent(basePayload)).toBe(false);
   });
 });

@@ -26,6 +26,15 @@ vi.mock("next/headers", () => ({
   })),
 }));
 
+// FU3 commit 2b: the route calls isSessionPayloadCurrent(payload) right after
+// parseSession; a false verdict (stale session_version) must 401 before any
+// Razorpay call.
+const versionState = vi.hoisted(() => ({ current: true }));
+
+vi.mock("@/lib/session-version", () => ({
+  isSessionPayloadCurrent: vi.fn(async () => versionState.current),
+}));
+
 function makeOrderRequest(
   body: Record<string, unknown>,
   sessionToken: string | undefined
@@ -46,6 +55,7 @@ beforeEach(() => {
   vi.stubEnv("NODE_ENV", "development");
   process.env.SESSION_HMAC_SECRET = "a".repeat(64);
   process.env.MINIMUM_ORDER_AMOUNT = "500";
+  versionState.current = true;
 });
 
 afterEach(() => {
@@ -111,6 +121,46 @@ describe("POST /api/checkout/razorpay-order", () => {
     expect(res.status).toBe(401);
     const json = await res.json();
     expect(json.message).toBe("Unauthorized");
+  });
+
+  it("returns 401 when the session_version is stale (FU3 commit 2b)", async () => {
+    // Cookie passes parseSession but carries a bumped session_version —
+    // rejected before any Razorpay call.
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockResolvedValue({
+        valid: true,
+        payload: {
+          subject_id: "U1001",
+          role: "user",
+          session_version: 5,
+          exp: "2099-01-01T00:00:00.000Z",
+        },
+      }),
+    }));
+    vi.doMock("@/lib/cart", () => ({
+      cartService: {
+        getCartItems: vi.fn().mockResolvedValue({ status: "SUCCESS", total: 0, items: [], freebie: { applicable: false, trigger_amount: 50000, paid_total: 0 } }),
+        getPaidTotal: vi.fn().mockReturnValue(0),
+      },
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        set: vi.fn().mockResolvedValue("OK"),
+      },
+    }));
+    versionState.current = false;
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/checkout/razorpay-order/route");
+
+    const req = makeOrderRequest({ delivery_slot: "Morning" }, "stale.token");
+    const res = await POST(req);
+
+    expect(res.status).toBe(401);
+    const json = await res.json();
+    expect(json.status).toBe("ERROR");
+    expect(json.message).toBe("Session expired. Please log in again.");
   });
 
   // ── Delivery slot validation ─────────────────────────────────────────

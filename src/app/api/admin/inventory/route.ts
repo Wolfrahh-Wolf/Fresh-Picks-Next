@@ -21,6 +21,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import pool from "@/db";
 import { getSessionFromRequest } from "@/lib/session";
+import { isSessionPayloadCurrent } from "@/lib/session-version";
 import { cache, CACHE_TTL } from "@/lib/cache";
 
 export const runtime = "nodejs";
@@ -63,6 +64,16 @@ export async function GET(req: NextRequest) {
     return NextResponse.json(
       { status: "ERROR", message: "Admin only" },
       { status: 403 },
+    );
+  }
+
+  // FU3 commit 2b: per-request session_version check (ADR-0004) — runs
+  // AFTER the role gate, so only the admins table is consulted here.
+  const adminPayload = sessionResult.payload;
+  if (!adminPayload || !(await isSessionPayloadCurrent(adminPayload))) {
+    return NextResponse.json(
+      { status: "ERROR", message: "Session expired. Please log in again." },
+      { status: 401 },
     );
   }
 
