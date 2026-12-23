@@ -111,7 +111,11 @@ export async function POST(req: NextRequest) {
 
     // Generate a random token and store only its SHA-256 hash.
     // Token never appears in DB — only in the URL sent via email.
-    const rawToken = crypto.randomBytes(32).toString("hex");
+    // FU3 commit 4 (D6): the token is inserted into
+    // otp_verifications.client_token (varchar(48)) — 24 random bytes
+    // produce exactly 48 hex chars; randomBytes(32) produced 64 and
+    // caused a guaranteed insert failure (500) on this path.
+    const rawToken = crypto.randomBytes(24).toString("hex");
     const tokenHash = crypto
       .createHash("sha256")
       .update(rawToken)
