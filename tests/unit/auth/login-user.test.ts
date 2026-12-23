@@ -13,6 +13,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { NextRequest } from "next/server";
+import { parseFlowCookie } from "@/lib/flow-cookie";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -294,11 +295,11 @@ describe("POST /api/auth/login/user", () => {
     expect(delVersionKey).toHaveBeenCalledWith("users", "U1001");
 
     // Regression guard (FU2-b): login/user must issue the fp_flow cookie
-    // (same `${clientToken}:${flowExpire}` format as register) with
-    // Path=/api/auth so /api/auth/verify-otp can read it. Previously the
-    // success response set NO cookie at all, so the login OTP flow could
-    // never complete in a real browser (verify-otp always 400s with
-    // "Missing flow cookie. Please login first.").
+    // (same signed format as register) with Path=/api/auth so
+    // /api/auth/verify-otp can read it. Previously the success response set
+    // NO cookie at all, so the login OTP flow could never complete in a real
+    // browser (verify-otp always 400s with "Missing flow cookie. Please
+    // login first.").
     const setCookie = res.headers.get("Set-Cookie");
     expect(setCookie).toBeTruthy();
     expect(setCookie!).toContain("fp_flow=");
@@ -308,6 +309,13 @@ describe("POST /api/auth/login/user", () => {
     expect(setCookie!).toContain("HttpOnly");
     expect(setCookie!).toContain("Secure");
     expect(setCookie!).toContain("SameSite=Lax");
+    // FU3 commit 5 (D8): the issued cookie is signed — it must round-trip
+    // through parseFlowCookie (signature valid, expiry in the future).
+    const flowValue = setCookie!.match(/fp_flow=([^;]+)/)![1];
+    const parsedFlow = await parseFlowCookie(flowValue);
+    expect(parsedFlow).not.toBeNull();
+    expect(parsedFlow!.token).toBeTruthy();
+    expect(parsedFlow!.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
   // ── Rate Limit ───────────────────────────────────────────────────────

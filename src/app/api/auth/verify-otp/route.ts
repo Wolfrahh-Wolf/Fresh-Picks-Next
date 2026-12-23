@@ -28,6 +28,7 @@ import {
   isOtpExpired,
   hasAttemptsExceeded,
 } from "@/lib/otp";
+import { parseFlowCookie } from "@/lib/flow-cookie";
 
 export async function POST(req: NextRequest) {
   try {
@@ -68,9 +69,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const flowParts = flowCookie.split(":");
-    const clientToken = flowParts[0];
-    if (!clientToken) {
+    // FU3 commit 5 (D8): the flow cookie is signed (HMAC-SHA256 via
+    // SESSION_HMAC_SECRET, domain-separated label) and expiry-checked, so a
+    // forged, tampered, legacy-unsigned, or expired cookie is rejected here
+    // instead of reaching the OTP lookup.
+    const parsedFlow = await parseFlowCookie(flowCookie);
+    if (!parsedFlow) {
       return NextResponse.json(
         {
           status: "ERROR",
@@ -79,6 +83,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
+    const clientToken = parsedFlow.token;
 
     // Look up OTP verification record
     const result = await pool`SELECT id, otp_hash, otp_salt, expires_at, attempts, client_token, flow_key, purpose, recipient FROM otp_verifications WHERE client_token = ${clientToken} ORDER BY created_at DESC LIMIT 1`;

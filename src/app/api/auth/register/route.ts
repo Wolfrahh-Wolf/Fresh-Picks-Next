@@ -16,6 +16,7 @@ import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import { nextUserId, isUserPkViolation } from "@/lib/ids";
 import crypto from "crypto";
 import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
+import { signFlowCookie } from "@/lib/flow-cookie";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -214,7 +215,8 @@ export async function POST(req: NextRequest) {
     }
 
     const flowExpire = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-    const flowCookie = `${clientToken}:${flowExpire}`;
+    // FU3 commit 5 (D8): signed flow cookie (HMAC, domain-separated label).
+    const flowCookie = await signFlowCookie(clientToken, new Date(flowExpire));
 
     const response = NextResponse.json(
       {

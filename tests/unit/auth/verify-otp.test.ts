@@ -5,6 +5,7 @@
  * - Missing OTP (400)
  * - Missing flow cookie (400)
  * - Invalid flow cookie (400)
+ * - Tampered/expired signed flow cookie (400, FU3 commit 5 D8)
  * - OTP expired (400)
  * - Too many attempts (429)
  * - Wrong code (400)
@@ -16,6 +17,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { NextRequest } from "next/server";
+import { signFlowCookie } from "@/lib/flow-cookie";
 
 // The route reads the flow token via next/headers cookies() (Next 16 async
 // API), which throws outside a request scope — mock it and feed the cookie
@@ -43,9 +45,16 @@ function makeVerifyRequest(body: Record<string, unknown>, flowCookie: string | u
   } as unknown as NextRequest;
 }
 
+// FU3 commit 5 (D8): fp_flow cookies are signed — build valid ones with the
+// real signer (SESSION_HMAC_SECRET is set in beforeEach).
+async function signedFlow(token: string, ttlMs = 600000): Promise<string> {
+  return signFlowCookie(token, new Date(Date.now() + ttlMs));
+}
+
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("NODE_ENV", "development");
+  process.env.SESSION_HMAC_SECRET = "a".repeat(64);
 });
 
 afterEach(() => {
@@ -127,9 +136,75 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    // Leading ":" → empty client token → hits the "Invalid flow cookie"
-    // branch (an empty cookie value is treated as missing instead).
+    // Leading ":" → empty token / 2-part legacy shape → parseFlowCookie
+    // rejects it → hits the "Invalid flow cookie" branch (an empty cookie
+    // value is treated as missing instead).
     const req = makeVerifyRequest({ otp: "123456" }, ":2099-12-31T23:59:59Z");
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Invalid flow cookie. Please start over.");
+  });
+
+  // ── FU3 commit 5 (D8): signed fp_flow cookie ──────────────────────────
+
+  it("returns 400 when the flow cookie signature is tampered (D8)", async () => {
+    const poolCalls: string[] = [];
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          poolCalls.push(strings[0] ?? "");
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn(),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    const valid = await signedFlow("victim-token");
+    // Flip the last hex char of the signature segment → HMAC mismatch.
+    const last = valid[valid.length - 1];
+    const tampered = valid.slice(0, -1) + (last === "0" ? "1" : "0");
+    const req = makeVerifyRequest({ otp: "123456" }, tampered);
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Invalid flow cookie. Please start over.");
+    // Rejected at the cookie gate — the OTP lookup must never run.
+    expect(poolCalls).toHaveLength(0);
+  });
+
+  it("returns 400 when the signed flow cookie is expired (D8)", async () => {
+    vi.doMock("@/db", () => ({ default: mockPoolReturns([]) }));
+    vi.doMock("@/lib/session", () => ({
+      createSessionPayload: vi.fn(),
+      createSessionCookie: vi.fn(),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn(),
+      isOtpExpired: vi.fn(),
+      hasAttemptsExceeded: vi.fn(),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/verify-otp/route");
+
+    // Expiry in the past (valid signature, stale window).
+    const expired = await signedFlow("old-token", -60000);
+    const req = makeVerifyRequest({ otp: "123456" }, expired);
     const res = await POST(req);
 
     expect(res.status).toBe(400);
@@ -154,7 +229,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456" }, "some-token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456" }, await signedFlow("some-token"));
     const res = await POST(req);
 
     expect(res.status).toBe(400);
@@ -195,7 +270,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(400);
@@ -236,7 +311,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(429);
@@ -281,7 +356,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "wrongcode" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "wrongcode" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(400);
@@ -342,7 +417,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(200);
@@ -414,7 +489,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(200);
@@ -480,7 +555,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(200);
@@ -534,7 +609,7 @@ describe("POST /api/auth/verify-otp", () => {
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
     // Requesting "user" role but flow_key says "admin"
-    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(403);
@@ -581,7 +656,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(404);
@@ -632,7 +707,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(404);
@@ -688,7 +763,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456", role: "user" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456", role: "user" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(200);
@@ -753,7 +828,7 @@ describe("POST /api/auth/verify-otp", () => {
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/verify-otp/route");
 
-    const req = makeVerifyRequest({ otp: "123456", role: "admin" }, "token:2099-12-31T23:59:59Z");
+    const req = makeVerifyRequest({ otp: "123456", role: "admin" }, await signedFlow("token"));
     const res = await POST(req);
 
     expect(res.status).toBe(200);

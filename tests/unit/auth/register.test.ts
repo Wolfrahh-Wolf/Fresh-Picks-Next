@@ -5,6 +5,7 @@
  * - Validation: missing fields, invalid email, weak password (400)
  * - Conflict: username already taken (409)
  * - Success: OTP generated, flow cookie set (200)
+ *   (FU3 commit 5, D8: fp_flow cookie is signed — round-trip pinned)
  * - Regression (FU2-d): users INSERT allocates a spec-compliant U####
  *   user_id via max-scan (FR-036 / DB.md:243) with retry-once on PK conflict
  * - Rate limit: 3 sends/hour (429)
@@ -14,6 +15,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { POST } from "@/app/api/auth/register/route";
 import type { NextRequest } from "next/server";
+import { parseFlowCookie } from "@/lib/flow-cookie";
 
 // ── Env setup ──────────────────────────────────────────────────────────────
 
@@ -249,6 +251,13 @@ describe("POST /api/auth/register", () => {
     expect(setCookie!).toContain("HttpOnly");
     expect(setCookie!).toContain("Secure");
     expect(setCookie!).toContain("SameSite=Lax");
+    // FU3 commit 5 (D8): the issued cookie is signed — it must round-trip
+    // through parseFlowCookie (signature valid, expiry in the future).
+    const flowValue = setCookie!.match(/fp_flow=([^;]+)/)![1];
+    const parsedFlow = await parseFlowCookie(flowValue);
+    expect(parsedFlow).not.toBeNull();
+    expect(parsedFlow!.token).toBeTruthy();
+    expect(parsedFlow!.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
   // ── Regression (FU2-d, spec-aligned): U#### max-scan user_id allocation ──

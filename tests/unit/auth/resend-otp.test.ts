@@ -15,6 +15,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { NextRequest } from "next/server";
+import { parseFlowCookie, signFlowCookie } from "@/lib/flow-cookie";
 
 // ── Setup ──────────────────────────────────────────────────────────────────
 
@@ -139,6 +140,36 @@ describe("POST /api/auth/register/resend-otp", () => {
     expect(setCookie!).toContain("HttpOnly");
     expect(setCookie!).toContain("Secure");
     expect(setCookie!).toContain("SameSite=Lax");
+    // FU3 commit 5 (D8): the refreshed cookie is signed — it must
+    // round-trip through parseFlowCookie.
+    const flowValue = setCookie!.match(/fp_flow=([^;]+)/)![1];
+    const parsedFlow = await parseFlowCookie(flowValue);
+    expect(parsedFlow).not.toBeNull();
+    expect(parsedFlow!.token).toBeTruthy();
+    expect(parsedFlow!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it("ignores a tampered fp_flow cookie and 400s without a body token (D8)", async () => {
+    mockDependencies([{ id: 1, recipient: "user@example.com", purpose: "register" }]);
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/register/resend-otp/route");
+
+    const valid = await signFlowCookie("victim-token", new Date(Date.now() + 600000));
+    const last = valid[valid.length - 1];
+    const tampered = valid.slice(0, -1) + (last === "0" ? "1" : "0");
+    const req = {
+      json: vi.fn().mockResolvedValue({}),
+      // The route reads req.cookies.get("fp_flow") as a property.
+      cookies: { get: vi.fn().mockReturnValue({ value: tampered }) },
+      nextUrl: { pathname: "/api/auth/register/resend-otp" },
+    } as unknown as NextRequest;
+    const res = await POST(req);
+
+    // Tampered cookie yields no token; without a body token the route 400s.
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Missing flow cookie");
   });
 
   // ── FU1: malformed JSON body ───────────────────────────────────────────

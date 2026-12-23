@@ -12,6 +12,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import type { NextRequest } from "next/server";
+import { parseFlowCookie } from "@/lib/flow-cookie";
 
 function makeLoginRequest(body: Record<string, unknown>, headers: Record<string, string> = {}) {
   return {
@@ -32,6 +33,8 @@ vi.mock("@/lib/session-version", () => ({
 beforeEach(() => {
   vi.useFakeTimers();
   vi.stubEnv("NODE_ENV", "development");
+  // FU3 commit 5 (D8): the success path signs the fp_flow cookie.
+  process.env.SESSION_HMAC_SECRET = "a".repeat(64);
   delVersionKey.mockClear();
 });
 
@@ -206,11 +209,11 @@ describe("POST /api/auth/login/admin", () => {
     expect(delVersionKey).toHaveBeenCalledWith("admins", "A1001");
 
     // Regression guard (FU2-(b) class): login/admin must issue the fp_flow
-    // cookie (same `${clientToken}:${flowExpire}` format as login/user and
-    // register) with Path=/api/auth so /api/auth/verify-otp can resolve the
-    // OTP record (client_token → flow_key "login:admin:<id>"). Previously
-    // this response set NO cookie at all, so the admin login OTP flow could
-    // never complete in a real browser.
+    // cookie (same signed format as login/user and register) with
+    // Path=/api/auth so /api/auth/verify-otp can resolve the OTP record
+    // (client_token → flow_key "login:admin:<id>"). Previously this response
+    // set NO cookie at all, so the admin login OTP flow could never complete
+    // in a real browser.
     const setCookie = res.headers.get("Set-Cookie");
     expect(setCookie).toBeTruthy();
     expect(setCookie!).toContain("fp_flow=");
@@ -220,6 +223,13 @@ describe("POST /api/auth/login/admin", () => {
     expect(setCookie!).toContain("HttpOnly");
     expect(setCookie!).toContain("Secure");
     expect(setCookie!).toContain("SameSite=Lax");
+    // FU3 commit 5 (D8): the issued cookie is signed — it must round-trip
+    // through parseFlowCookie (signature valid, expiry in the future).
+    const flowValue = setCookie!.match(/fp_flow=([^;]+)/)![1];
+    const parsedFlow = await parseFlowCookie(flowValue);
+    expect(parsedFlow).not.toBeNull();
+    expect(parsedFlow!.token).toBeTruthy();
+    expect(parsedFlow!.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
   // ── Rate Limit ───────────────────────────────────────────────────────

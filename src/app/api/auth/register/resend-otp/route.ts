@@ -12,6 +12,7 @@ import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
 import { otpSendRateLimit } from "@/lib/rate-limit";
 import { sendOtpRegisterEmail } from "@/lib/auth/otp-email";
+import { parseFlowCookie, signFlowCookie } from "@/lib/flow-cookie";
 
 export async function POST(req: NextRequest) {
   try {
@@ -27,9 +28,12 @@ export async function POST(req: NextRequest) {
     const clientTokenInput = body.client_token as string | undefined;
 
     // Get client token from cookie or body
+    // FU3 commit 5 (D8): the cookie is signature-verified; an unsigned or
+    // tampered cookie yields no token and falls back to the body input (or
+    // the 400 below).
     const flowCookie = req.cookies.get("fp_flow")?.value;
-    const flowParts = flowCookie?.split(":");
-    const cookieToken = flowParts?.[0];
+    const parsedFlow = flowCookie ? await parseFlowCookie(flowCookie) : null;
+    const cookieToken = parsedFlow?.token;
     const clientToken = clientTokenInput || cookieToken;
 
     if (!clientToken) {
@@ -105,9 +109,9 @@ export async function POST(req: NextRequest) {
       VALUES (${newClientToken}, ${flowKey}, ${fullKey}, ${otpHash}, ${salt}, ${email.toLowerCase()}, 'register', ${expiresAt}, 0)
     `;
 
-    // Update flow cookie with new token
+    // Update flow cookie with new token (FU3 commit 5, D8: signed)
     const flowExpire = new Date(Date.now() + 10 * 60 * 1000).toISOString();
-    const newFlowCookie = `${newClientToken}:${flowExpire}`;
+    const newFlowCookie = await signFlowCookie(newClientToken, new Date(flowExpire));
 
     // Send new OTP email
     await sendOtpRegisterEmail(email.toLowerCase(), otp);
