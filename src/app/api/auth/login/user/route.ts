@@ -4,7 +4,7 @@
  * Authenticate a customer by username + password.
  * On success: generate OTP, store salted hash, send email.
  *
- * Rate limit: 5 per 15 min per account+IP (Redis-backed).
+ * Rate limit: 5 per 15 min per account (Redis-backed).
  * Redis error → 503 fail-closed.
  */
 
@@ -21,7 +21,7 @@ import { delSessionVersionKey } from "@/lib/session-version";
 
 /**
  * Redis-backed rate limiter for login attempts.
- * 5 attempts per 15 minutes per account+IP.
+ * 5 attempts per 15 minutes per account.
  * Redis error → throws "redis_unavailable" → caller returns 503.
  */
 async function checkRateLimit(key: string): Promise<{ allowed: boolean }> {
@@ -80,8 +80,11 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const ip = req.headers.get("x-forwarded-for") ?? "unknown";
-    const rateKey = `rl:login:user:${username}:${ip}`;
+    // FU3 commit 3 (D4): username-only limiter key. Next 16 removed
+    // NextRequest.ip and this deployment has no trusted-proxy hop parsing,
+    // so a raw client-supplied X-Forwarded-For component would let an
+    // attacker rotate the key (and reset the 5/15-min budget) per request.
+    const rateKey = `rl:login:user:${username}`;
 
     let rateAllowed = false;
 

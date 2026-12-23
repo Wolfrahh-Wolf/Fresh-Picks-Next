@@ -12,6 +12,8 @@
  * - OTP not found (400)
  * - OTP expired (400)
  * - OTP wrong (400)
+ * - OTP attempts cap reached (429, FU3 commit 3 — S2)
+ * - Wrong OTP increments the attempts counter (FU3 commit 3)
  * - Success (200)
  */
 
@@ -423,6 +425,7 @@ describe("POST /api/auth/change-password", () => {
     vi.doMock("@/lib/otp", () => ({
       verifyOtpCode: vi.fn().mockReturnValue(true),
       isOtpExpired: vi.fn().mockReturnValue(true),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
     }));
 
     vi.resetModules();
@@ -484,6 +487,7 @@ describe("POST /api/auth/change-password", () => {
     vi.doMock("@/lib/otp", () => ({
       verifyOtpCode: vi.fn().mockReturnValue(false),
       isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
     }));
 
     vi.resetModules();
@@ -498,6 +502,149 @@ describe("POST /api/auth/change-password", () => {
     expect(res.status).toBe(400);
     const json = await res.json();
     expect(json.message).toBe("Incorrect OTP. Please try again.");
+  });
+
+  // ── FU3 commit 3: OTP attempts cap (S2 — 5 per flow) ─────────────────
+
+  it("returns 429 without verifying when the OTP attempts cap is reached", async () => {
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+            return [{ password: "$2b$12$currenthash", session_version: 0 }];
+          }
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 42,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 5, // MAX_VERIFY_ATTEMPTS — 5 wrong codes already burned
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+    }));
+    const verifyOtpMock = vi.fn().mockReturnValue(true);
+    const hasAttemptsMock = vi.fn().mockReturnValue(true);
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: verifyOtpMock,
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: hasAttemptsMock,
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    // 6th attempt: even the CORRECT code must not verify — the DB counter
+    // gates the flow (S2: flow invalidated once attempts are exhausted).
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "NewPass1!", otp_code: "123456" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(429);
+    const json = await res.json();
+    expect(json.message).toBe("Too many attempts. Please request a new OTP.");
+    expect(hasAttemptsMock).toHaveBeenCalledWith(5);
+    expect(verifyOtpMock).not.toHaveBeenCalled();
+  });
+
+  it("increments otp_verifications.attempts when the submitted code is wrong", async () => {
+    const queries: string[] = [];
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          queries.push(strings[0] ?? "");
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("users")) {
+            return [{ password: "$2b$12$currenthash", session_version: 0 }];
+          }
+          if (strings[0]?.includes("SELECT") && strings[0]?.includes("otp_verifications")) {
+            return [{
+              id: 42,
+              otp_hash: "correct-hash",
+              otp_salt: "salt",
+              expires_at: new Date(Date.now() + 600000),
+              attempts: 0,
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+    vi.doMock("@/lib/session", () => ({
+      parseSession: vi.fn().mockReturnValue({
+        valid: true,
+        payload: { subject_id: "U1001", role: "user", session_version: 0 },
+      }),
+    }));
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn().mockResolvedValue("OK"),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+    vi.doMock("@/lib/auth", () => ({
+      verifyPassword: vi.fn().mockResolvedValue(true),
+    }));
+    vi.doMock("@/lib/otp", () => ({
+      verifyOtpCode: vi.fn().mockReturnValue(false),
+      isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/change-password/route");
+
+    const req = makeChangePasswordRequest(
+      { old_password: "OldPass1!", new_password: "NewPass1!", otp_code: "wrongcode" },
+      "valid-token"
+    );
+    const res = await POST(req);
+
+    expect(res.status).toBe(400);
+    const json = await res.json();
+    expect(json.message).toBe("Incorrect OTP. Please try again.");
+
+    // FU3 commit 3: the failed attempt must increment the DB counter so the
+    // cap can fire on the 6th attempt (verify-otp:134 pattern).
+    const updateQuery = queries.find((q) => q.includes("UPDATE otp_verifications"));
+    expect(updateQuery).toBeDefined();
+    expect(updateQuery).toContain("attempts = attempts + 1");
+    expect(updateQuery).toContain("WHERE id = ");
   });
 
   // ── Success ──────────────────────────────────────────────────────────
@@ -549,6 +696,7 @@ describe("POST /api/auth/change-password", () => {
     vi.doMock("@/lib/otp", () => ({
       verifyOtpCode: vi.fn().mockReturnValue(true),
       isOtpExpired: vi.fn().mockReturnValue(false),
+      hasAttemptsExceeded: vi.fn().mockReturnValue(false),
     }));
 
     vi.resetModules();

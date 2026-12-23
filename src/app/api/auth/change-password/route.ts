@@ -9,14 +9,14 @@
  * - If both valid: bcrypt new password, bump session_version → all sessions invalidate
  * - Returns 200
  *
- * Rate limit: 3 requests / hour / user (Redis). Redis error → 503 fail-closed.
+ * Rate limit: 1 request / hour / user (Redis). Redis error → 503 fail-closed.
  */
 
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
-import { verifyOtpCode, isOtpExpired } from "@/lib/otp";
+import { verifyOtpCode, isOtpExpired, hasAttemptsExceeded } from "@/lib/otp";
 import redis, { ensureConnected } from "@/lib/redis";
 import { parseSession } from "@/lib/session";
 import { delSessionVersionKey } from "@/lib/session-version";
@@ -173,12 +173,13 @@ export async function POST(req: NextRequest) {
 
     const flowKeyPattern = `password_change:${role}:${userId}`;
     const otpRows = await pool`
-      SELECT otp_hash, otp_salt, expires_at, attempts
+      SELECT id, otp_hash, otp_salt, expires_at, attempts
       FROM otp_verifications
       WHERE flow_key = ${flowKeyPattern}
       ORDER BY created_at DESC LIMIT 1
     `;
     const typedOtp = otpRows as unknown as Array<{
+      id: number;
       otp_hash: string;
       otp_salt: string;
       expires_at: Date;
@@ -201,8 +202,22 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // FU3 commit 3: attempts cap (S2 — 5 verify attempts per flow; reference
+    // pattern verify-otp:121–134). The DB counter IS the flow invalidation:
+    // once attempts >= MAX_VERIFY_ATTEMPTS every subsequent attempt 429s
+    // until the user requests a new OTP.
+    if (hasAttemptsExceeded(otpRecord.attempts)) {
+      return NextResponse.json(
+        { status: "ERROR", message: "Too many attempts. Please request a new OTP." },
+        { status: 429 }
+      );
+    }
+
     const validOtp = verifyOtpCode(otp_code, otpRecord.otp_hash, otpRecord.otp_salt);
     if (!validOtp) {
+      // FU3 commit 3: count the failed attempt so the cap above can fire
+      // (verify-otp:134 pattern).
+      await pool`UPDATE otp_verifications SET attempts = attempts + 1 WHERE id = ${otpRecord.id}`;
       return NextResponse.json(
         { status: "ERROR", message: "Incorrect OTP. Please try again." },
         { status: 400 }

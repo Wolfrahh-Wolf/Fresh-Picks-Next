@@ -7,6 +7,7 @@
  * - Unknown user bcrypt call (timing)
  * - Success: OTP sent, flow cookie set (200)
  * - Rate limit exceeded (429)
+ * - Rate-limit key is username-only: spoofed XFF cannot rotate it (FU3 D4)
  * - Redis down (503)
  */
 
@@ -444,6 +445,87 @@ describe("POST /api/auth/login/user", () => {
 
     const json = await res.json();
     expect(json.retry_after).toBe(900);
+  });
+
+  // ── FU3 commit 3 (D4): username-only rate-limit key ────────────────────
+
+  it("keys the limiter on username only — spoofed XFF cannot rotate it", async () => {
+    const getKeys: string[] = [];
+    const setexKeys: string[] = [];
+
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          if (strings[0]?.includes("SELECT")) {
+            return [{
+              user_id: "U1001",
+              password: "$2b$12$realhash",
+              session_version: 0,
+              email: "test@example.com",
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn(async (key: string) => {
+          getKeys.push(key);
+          return null; // first attempt per key → setex path
+        }),
+        setex: vi.fn(async (key: string) => {
+          setexKeys.push(key);
+          return "OK";
+        }),
+        incr: vi.fn(),
+        del: vi.fn(),
+        ttl: vi.fn(),
+        expire: vi.fn(),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(true) }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/user/route");
+
+    // Same account, two different spoofed X-Forwarded-For chains.
+    await POST(
+      makeLoginRequest(
+        { username: "testuser", password: "correctpass" },
+        { "x-forwarded-for": "1.2.3.4, 5.6.7.8" }
+      )
+    );
+    await POST(
+      makeLoginRequest(
+        { username: "testuser", password: "correctpass" },
+        { "x-forwarded-for": "9.9.9.9, 8.8.8.8", "x-real-ip": "4.4.4.4" }
+      )
+    );
+
+    // Both requests must hit the SAME username-only limiter key; neither
+    // spoofed chain may appear in it (D4: treat-as-exposed deployment).
+    expect(getKeys).toEqual(["rl:login:user:testuser", "rl:login:user:testuser"]);
+    expect(setexKeys).toEqual(["rl:login:user:testuser", "rl:login:user:testuser"]);
+    for (const key of [...getKeys, ...setexKeys]) {
+      expect(key).not.toContain("1.2.3.4");
+      expect(key).not.toContain("9.9.9.9");
+    }
   });
 
   // ── FU1: malformed JSON body ───────────────────────────────────────────
