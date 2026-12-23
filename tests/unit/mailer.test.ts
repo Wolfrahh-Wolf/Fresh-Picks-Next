@@ -5,6 +5,7 @@
  * - Config validation: provider selection, stub rejection, required vars
  * - sendEmail result envelope shape
  * - Stub transport behavior (logs, returns SUCCESS)
+ * - sendEmail stub-guard routing (D9 pins P1–P5 — first direct coverage)
  * - Health check
  */
 
@@ -377,5 +378,204 @@ describe("error envelope shape", () => {
     expect(result.message).toBeDefined();
     expect(typeof result.message).toBe("string");
     expect(result.message.length).toBeGreaterThan(0);
+  });
+});
+
+// ── sendEmail stub-guard routing (D9 pins P1–P5) ──────────────────────────
+//
+// First direct coverage of sendEmail (the suites above exercise
+// validateEnv / getMailerConfig / sendEmailViaStub directly). Pattern per the
+// existing suites: setEnv + vi.resetModules() + dynamic import("@/lib/mailer")
+// per pin (module-level config cache) + console spy on "[Mailer Stub]".
+// Pins P4/P5 normalize a possible rejection via .catch().
+//
+// These pins prove the RUNTIME routing semantics (under vitest NODE_ENV is a
+// plain runtime read). The compile-time DCE of the guard in built artifacts
+// is proven separately by the V1/V3/V4 artifact checkpoints — mirroring the
+// razorpay-side D5 (pins) / D6 (artifacts) split.
+
+describe("sendEmail stub-guard routing", () => {
+  const GUARD_PROBE_OPTIONS = {
+    to: "guard-probe@example.com",
+    subject: "Stub guard pin",
+    html: "<p>Guard pin body</p>",
+  };
+
+  // P1: THE FIXED BUG — development + stub provider must route to the stub.
+  // Pre-fix, the inner comparison NODE_ENV !== "test" was compile-time baked
+  // (Turbopack): under next dev NODE_ENV bakes "development" → the FATAL
+  // throw fired unconditionally → the stub return was unreachable → the
+  // documented MAILER_PROVIDER=stub dev recipe was broken (V1/V2 evidence).
+  it("routes to the stub under NODE_ENV=development (the fixed dev-recipe bug)", async () => {
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    setEnv({
+      NODE_ENV: "development",
+      POSTGRES_HOST: "localhost",
+      POSTGRES_PORT: "5432",
+      POSTGRES_USER: "freshpicks",
+      POSTGRES_DB: "freshpicks",
+      POSTGRES_PASSWORD: "test",
+      REDIS_URL: "redis://localhost:6379",
+      SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
+      APP_URL: "http://localhost:3000",
+      FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
+      MAILER_PROVIDER: "stub",
+    });
+    vi.resetModules();
+
+    const { sendEmail } = await import("@/lib/mailer");
+    const result = await sendEmail(GUARD_PROBE_OPTIONS);
+
+    expect(result.status).toBe("SUCCESS");
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "[Mailer Stub]",
+      expect.objectContaining({
+        to: "guard-probe@example.com",
+        subject: "Stub guard pin",
+      })
+    );
+
+    consoleSpy.mockRestore();
+  });
+
+  // P2: fixture-env sanity — NODE_ENV=test (the vitest default) + stub also
+  // routes to the stub.
+  it("routes to the stub under NODE_ENV=test", async () => {
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    setEnv({
+      NODE_ENV: "test",
+      POSTGRES_HOST: "localhost",
+      POSTGRES_PORT: "5432",
+      POSTGRES_USER: "freshpicks",
+      POSTGRES_DB: "freshpicks",
+      POSTGRES_PASSWORD: "test",
+      REDIS_URL: "redis://localhost:6379",
+      SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
+      APP_URL: "http://localhost:3000",
+      FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
+      MAILER_PROVIDER: "stub",
+    });
+    vi.resetModules();
+
+    const { sendEmail } = await import("@/lib/mailer");
+    const result = await sendEmail(GUARD_PROBE_OPTIONS);
+
+    expect(result.status).toBe("SUCCESS");
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "[Mailer Stub]",
+      expect.objectContaining({
+        to: "guard-probe@example.com",
+        subject: "Stub guard pin",
+      })
+    );
+
+    consoleSpy.mockRestore();
+  });
+
+  // P3: production blocked — NODE_ENV bakes "production" → the guard throws
+  // the FATAL error (message byte-identical to pre-fix; the flip only changed
+  // WHEN it fires). In the compiled app the throw is statically KEPT and the
+  // stub return DCE'd (V4 checkpoint); this pin proves the runtime semantics.
+  it("throws the FATAL error under NODE_ENV=production", async () => {
+    setEnv({
+      NODE_ENV: "production",
+      POSTGRES_HOST: "localhost",
+      POSTGRES_PORT: "5432",
+      POSTGRES_USER: "freshpicks",
+      POSTGRES_DB: "freshpicks",
+      POSTGRES_PASSWORD: "test",
+      REDIS_URL: "redis://localhost:6379",
+      SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
+      APP_URL: "http://localhost:3000",
+      FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
+      MAILER_PROVIDER: "stub",
+    });
+    vi.resetModules();
+
+    const { sendEmail } = await import("@/lib/mailer");
+    await expect(sendEmail(GUARD_PROBE_OPTIONS)).rejects.toThrow(
+      /FATAL: Stub mailer/
+    );
+  });
+
+  // P4: MAILER_PROVIDER unset → getRawProvider defaults to "smtp" → the stub
+  // is NEVER selected. The downstream failure mode (getMailerConfig does no
+  // validation: an undefined provider falls through to the resend branch with
+  // an undefined API key → the Resend SDK throws synchronously → caught →
+  // ERROR result) is PRE-EXISTING and out of scope; the pin proves
+  // stub-unreachability + non-success only. Normalized via .catch().
+  it("never selects the stub when MAILER_PROVIDER is unset", async () => {
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    setEnv({
+      NODE_ENV: "development",
+      POSTGRES_HOST: "localhost",
+      POSTGRES_PORT: "5432",
+      POSTGRES_USER: "freshpicks",
+      POSTGRES_DB: "freshpicks",
+      POSTGRES_PASSWORD: "test",
+      REDIS_URL: "redis://localhost:6379",
+      SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
+      APP_URL: "http://localhost:3000",
+      FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
+      // MAILER_PROVIDER deliberately absent — setEnv clears it.
+    });
+    vi.resetModules();
+
+    const { sendEmail } = await import("@/lib/mailer");
+    const result = await sendEmail(GUARD_PROBE_OPTIONS).catch(
+      (err: unknown) => ({ status: "ERROR" as const, message: String(err) })
+    );
+
+    expect(result.status).not.toBe("SUCCESS");
+    const stubCalls = consoleSpy.mock.calls.filter(
+      (args) => args[0] === "[Mailer Stub]"
+    );
+    expect(stubCalls).toHaveLength(0);
+
+    consoleSpy.mockRestore();
+  });
+
+  // P5: strict-value fail-closed — "Stub" (wrong case) is NOT the stub
+  // provider: the outer condition requires EXACTLY "stub" (D1-consistent).
+  // Downstream behavior is the same pre-existing resend-quirk path as P4.
+  it('never selects the stub for MAILER_PROVIDER="Stub" (wrong case)', async () => {
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    setEnv({
+      NODE_ENV: "development",
+      POSTGRES_HOST: "localhost",
+      POSTGRES_PORT: "5432",
+      POSTGRES_USER: "freshpicks",
+      POSTGRES_DB: "freshpicks",
+      POSTGRES_PASSWORD: "test",
+      REDIS_URL: "redis://localhost:6379",
+      SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
+      APP_URL: "http://localhost:3000",
+      FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
+      MAILER_PROVIDER: "Stub",
+    });
+    vi.resetModules();
+
+    const { sendEmail } = await import("@/lib/mailer");
+    const result = await sendEmail(GUARD_PROBE_OPTIONS).catch(
+      (err: unknown) => ({ status: "ERROR" as const, message: String(err) })
+    );
+
+    expect(result.status).not.toBe("SUCCESS");
+    const stubCalls = consoleSpy.mock.calls.filter(
+      (args) => args[0] === "[Mailer Stub]"
+    );
+    expect(stubCalls).toHaveLength(0);
+
+    consoleSpy.mockRestore();
   });
 });
