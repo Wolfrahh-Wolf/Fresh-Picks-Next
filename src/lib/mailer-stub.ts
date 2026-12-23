@@ -3,8 +3,10 @@
  *
  * CRITICAL: This transport MUST NEVER be used in production.
  *
- * Production guard is enforced in `mailer.ts` — the main mailer module throws
- * a fatal error if `MAILER_PROVIDER=stub` when `NODE_ENV !== "test"`.  This
+ * Production guard is enforced in `mailer.ts` — the stub runs only when
+ * `MAILER_PROVIDER=stub` outside production.  A production build bakes
+ * NODE_ENV="production", compile-time-blocking the stub AND keeping the
+ * sendEmail guard's fatal throw as a runtime second line of defense.  This
  * file exists only to support unit tests that verify mailer behavior without
  * sending real emails.
  *
