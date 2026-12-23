@@ -5,9 +5,10 @@
  *   - `smtp`  → SMTP transport (nodemailer)
  *   - `resend` → Resend transport (Resend SDK)
  *
- * The `stub` provider exists ONLY for testing.  Attempting to enable it in
- * production (NODE_ENV !== "test") throws a fatal error — test-only stubs
- * are impossible to enable in production (SECURITY.md, DEPLOYMENT.md).
+ * The `stub` provider exists ONLY for testing.  It runs when NODE_ENV is
+ * not production (the dev recipe); a production build bakes
+ * NODE_ENV="production", keeping the fatal throw and making the stub
+ * unreachable (SECURITY.md, DEPLOYMENT.md).
  *
  * Returns { status: "SUCCESS" | "ERROR", message: string } on every call.
  */
@@ -59,7 +60,8 @@ function getConfig(): MailerConfig {
 /**
  * Send an email via the configured provider.
  *
- * The `stub` provider is blocked in production (NODE_ENV !== "test").
+ * The `stub` provider runs outside production and is hard-blocked when
+ * NODE_ENV bakes "production" (fatal throw; the stub is unreachable).
  *
  * @returns { status: "SUCCESS" | "ERROR", message: string }
  */
@@ -69,7 +71,7 @@ export async function sendEmail(
   // Production guard: check raw env value before validation
   const rawProvider = getRawProvider();
   if (rawProvider === "stub") {
-    if (process.env.NODE_ENV !== "test") {
+    if (process.env.NODE_ENV === "production") {
       throw new Error(
         "FATAL: Stub mailer is not permitted in production. " +
           "Set MAILER_PROVIDER to 'smtp' or 'resend' in your environment."
