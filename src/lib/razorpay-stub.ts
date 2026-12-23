@@ -1,8 +1,10 @@
 /**
  * Test-only Razorpay stub — impossible to enable in production.
  *
- * Only used when NODE_ENV === "test". Production code path
- * always uses the real Razorpay SDK.
+ * Only used when the runtime flag RAZORPAY_STUB === "true" AND NODE_ENV !==
+ * "production" (the dual gate lives in razorpay.ts; a production build
+ * compiles the stub branch away). Production code path always uses the
+ * real Razorpay SDK.
  */
 
 export function createOrder(
