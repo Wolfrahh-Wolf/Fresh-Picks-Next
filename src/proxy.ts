@@ -1,12 +1,16 @@
 /**
- * Next.js middleware — thin session gate.
+ * Next.js proxy — thin session gate.
  *
  * Per ARCHITECTURE.md:
  * - Verifies session-cookie presence on protected paths
- * - /admin/* → requires admin role
+ * - /admin/* and /api/admin/* → requires admin role
  * - Full authorization is re-checked in services — this never makes authz decisions
- * - Unauthenticated → redirect to /login
- * - Non-admin on /admin/* → redirect to dashboard (will get 403 from service layer)
+ * - Response family depends on the path class:
+ *   - Pages → 307 redirects: unauthenticated user-protected pages → /login/user;
+ *     unauthenticated /admin* pages → /login/admin; non-admin on /admin* →
+ *     /dashboard (service layer then returns 403)
+ *   - /api/* → JSON auth errors (global envelope): unauthenticated → 401
+ *     "Not logged in"; authenticated non-admin on /api/admin/* → 403 "Admin only"
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -29,6 +33,8 @@ const PUBLIC_PATHS = [
 
 export async function proxy(req: NextRequest) {
   const path = req.nextUrl.pathname;
+  // F5: API paths get JSON auth errors; page paths keep 307 redirects.
+  const isApiPath = path.startsWith("/api/");
 
   // ── Public paths — skip Origin check + session auth ───────────────────
   if (PUBLIC_PATHS.some((p) => path.startsWith(p))) {
@@ -73,6 +79,12 @@ export async function proxy(req: NextRequest) {
   if (protectedPaths.some((p) => path.startsWith(p))) {
     const sessionResult = await getSessionFromRequest(req);
     if (!sessionResult || !sessionResult.valid) {
+      if (isApiPath) {
+        return NextResponse.json(
+          { status: "ERROR", message: "Not logged in" },
+          { status: 401 }
+        );
+      }
       return NextResponse.redirect(new URL("/login/user", req.nextUrl));
     }
   }
@@ -81,10 +93,22 @@ export async function proxy(req: NextRequest) {
   if (path.startsWith("/admin") || path.startsWith("/api/admin")) {
     const sessionResult = await getSessionFromRequest(req);
     if (!sessionResult || !sessionResult.valid) {
+      if (isApiPath) {
+        return NextResponse.json(
+          { status: "ERROR", message: "Not logged in" },
+          { status: 401 }
+        );
+      }
       return NextResponse.redirect(new URL("/login/admin", req.nextUrl));
     }
 
     if (sessionResult.payload?.role !== "admin") {
+      if (isApiPath) {
+        return NextResponse.json(
+          { status: "ERROR", message: "Admin only" },
+          { status: 403 }
+        );
+      }
       return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
     }
   }
