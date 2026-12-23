@@ -8,6 +8,13 @@
       "when": 1797781315357,
       "tag": "0000_safe_midnight",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798040067921,
+      "tag": "0001_warm_xavin",
+      "breakpoints": true
     }
   ]
 }

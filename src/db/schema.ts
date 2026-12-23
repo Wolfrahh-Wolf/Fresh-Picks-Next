@@ -34,7 +34,13 @@ export const users = pgTable(
   },
   (table) => ({
     usernameIdx: uniqueIndex("uq_users_username").on(table.username),
-    emailIdx: index("ix_users_email").on(table.email),
+    // FU3 D7: email is UNIQUE — email-anchored flows (verify-otp lookup,
+    // password-reset/request rows[0]) must never hit duplicate accounts.
+    // Migration 0001_warm_xavin: drops ix_users_email, creates
+    // uq_users_email. Rollback = drop-constraint migration (revert this
+    // line to a plain index + re-run drizzle-kit generate; name recorded
+    // in .agents/tasks/session-check-hardening.md by the coordinator).
+    emailIdx: uniqueIndex("uq_users_email").on(table.email),
     resetTokenIdx: index("ix_users_reset_token").on(table.resetTokenHash),
   }),
 );

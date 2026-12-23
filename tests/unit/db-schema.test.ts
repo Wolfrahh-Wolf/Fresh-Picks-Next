@@ -104,4 +104,13 @@ describe("DB Schema", () => {
     expect(source).toContain("stock_g_nonneg");
     expect(source).toContain("qty_g_positive");
   });
+
+  it("users.email has a UNIQUE index (FU3 D7)", () => {
+    const source = readFileSync("src/db/schema.ts", "utf-8");
+    // FU3 D7: email-anchored flows (verify-otp lookup, password-reset/
+    // request rows[0]) must never hit duplicate accounts — uniqueIndex,
+    // not the old plain index. Migration 0001_warm_xavin applies it.
+    expect(source).toContain('uniqueIndex("uq_users_email").on(table.email)');
+    expect(source).not.toContain('index("ix_users_email")');
+  });
 });
