@@ -12,6 +12,10 @@
  *   /dashboard (AC3)
  * - CSRF origin check keeps precedence on both gate families — 403 JSON
  *   "Forbidden: invalid origin" (AC5)
+ * - FU3 D3 middle path: webhook-only state-changing exemption, Referer
+ *   fallback (accept/reject/malformed), Origin-wins precedence, documented
+ *   missing-both allowance, production APP_URL requirement (fail-closed
+ *   when unset; localhost dev default never accepted in production)
  * - Valid sessions pass the proxy (NextResponse.next() → x-middleware-next: 1)
  * - Leak guard (AC6): 401/403 bodies are exact static envelopes — no session
  *   reason, no cookie/token value, no user id, no caller role
@@ -220,6 +224,176 @@ describe("proxy session gate", () => {
     });
   });
 
+  // ── FU3 D3: CSRF middle path (webhook-only exemption + Referer fallback
+  //    + documented missing-both allowance) ────────────────────────────────
+
+  describe("CSRF middle path (FU3 D3)", () => {
+    it("case D3-1: the webhook is CSRF-exempt — POST with a disallowed Origin passes through", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/webhook/razorpay", {
+          method: "POST",
+          headers: { origin: "http://evil.example" },
+        })
+      );
+      // Webhook path → public bypass → next(); the route authenticates via
+      // its own Razorpay HMAC-SHA256 signature instead of Origin.
+      expectPassThrough(res);
+      expect(vi.mocked(getSessionFromRequest)).not.toHaveBeenCalled();
+    });
+
+    it("case D3-2: auth routes are no longer CSRF-exempt — POST /api/auth/login/user with a disallowed Origin → 403", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/auth/login/user", {
+          method: "POST",
+          headers: { origin: "http://evil.example" },
+        })
+      );
+      await expectAuthJson(res, 403, FORBIDDEN_ORIGIN);
+    });
+
+    it("case D3-3: prefix drift fixed — POST /api/auth/register/resend-otp (previously exempt via the /api/auth/register prefix) with a disallowed Origin → 403", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/auth/register/resend-otp", {
+          method: "POST",
+          headers: { origin: "http://evil.example" },
+        })
+      );
+      await expectAuthJson(res, 403, FORBIDDEN_ORIGIN);
+    });
+
+    it("case D3-4: auth route with a valid Origin passes CSRF and the session bypass", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/auth/login/user", {
+          method: "POST",
+          headers: { origin: ORIGIN },
+        })
+      );
+      expectPassThrough(res);
+      expect(vi.mocked(getSessionFromRequest)).not.toHaveBeenCalled();
+    });
+
+    it("case D3-5: Referer fallback — valid Referer passes the gate when Origin is absent", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: { referer: `${ORIGIN}/cart` },
+        })
+      );
+      // CSRF passed → session gate reached → 401 (NOT 403).
+      await expectAuthJson(res, 401, NOT_LOGGED_IN);
+    });
+
+    it("case D3-6: Referer fallback — disallowed Referer origin → 403 when Origin is absent", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: { referer: "http://evil.example/cart" },
+        })
+      );
+      await expectAuthJson(res, 403, FORBIDDEN_ORIGIN);
+    });
+
+    it("case D3-7: malformed Referer fails closed → 403", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: { referer: "not-a-url" },
+        })
+      );
+      await expectAuthJson(res, 403, FORBIDDEN_ORIGIN);
+    });
+
+    it("case D3-8: Origin wins over Referer — disallowed Origin + valid Referer → 403", async () => {
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: {
+            origin: "http://evil.example",
+            referer: `${ORIGIN}/cart`,
+          },
+        })
+      );
+      await expectAuthJson(res, 403, FORBIDDEN_ORIGIN);
+    });
+
+    it("case D3-9: missing BOTH Origin and Referer is allowed (documented non-browser policy)", async () => {
+      sessionState.result = null;
+      // curl / scripts / Playwright APIRequestContext send neither header;
+      // browsers always send Origin on POST — the allowance does not
+      // weaken browser CSRF protection.
+      const res = await proxy(
+        makeRequest("/api/auth/login/user", { method: "POST" })
+      );
+      expectPassThrough(res); // public path + no Origin/Referer → next()
+    });
+  });
+
+  describe("CSRF production APP_URL requirement (FU3 D3)", () => {
+    beforeEach(() => {
+      vi.stubEnv("NODE_ENV", "production");
+    });
+
+    it("case D3-10: production + APP_URL set — configured origin passes; the localhost dev default is rejected", async () => {
+      const PROD_ORIGIN = "https://shop.example.com";
+      vi.stubEnv("APP_URL", PROD_ORIGIN);
+      sessionState.result = null;
+
+      const ok = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: { origin: PROD_ORIGIN },
+        })
+      );
+      await expectAuthJson(ok, 401, NOT_LOGGED_IN); // CSRF passed → 401
+
+      const local = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: { origin: "http://localhost:3000" },
+        })
+      );
+      await expectAuthJson(local, 403, FORBIDDEN_ORIGIN); // not accepted in prod
+    });
+
+    it("case D3-11: production + missing APP_URL — fail closed against ANY presented Origin", async () => {
+      vi.stubEnv("APP_URL", "");
+      sessionState.result = null;
+
+      const local = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: { origin: "http://localhost:3000" },
+        })
+      );
+      await expectAuthJson(local, 403, FORBIDDEN_ORIGIN);
+
+      const prod = await proxy(
+        makeRequest("/api/cart/items", {
+          method: "POST",
+          headers: { origin: "https://shop.example.com" },
+        })
+      );
+      await expectAuthJson(prod, 403, FORBIDDEN_ORIGIN);
+    });
+
+    it("case D3-12: production + missing APP_URL — missing-both requests still pass (the allowance is unconditional)", async () => {
+      vi.stubEnv("APP_URL", "");
+      sessionState.result = null;
+      const res = await proxy(
+        makeRequest("/api/cart/items", { method: "POST" })
+      );
+      await expectAuthJson(res, 401, NOT_LOGGED_IN); // not 403
+    });
+  });
+
   // ── Case 7–9: page routes keep the 307 redirect family (AC3) ──────────
 
   describe("page routes keep 307 redirects", () => {
@@ -294,7 +468,16 @@ describe("proxy session gate", () => {
   // ── Case 11: public bypass ─────────────────────────────────────────────
 
   describe("public paths bypass the session check", () => {
-    it.each(["/api/health", "/api/auth/login"])(
+    // FU3 D3 note: the CSRF exemption narrowed to webhook-only, but the
+    // SESSION bypass list is unchanged — including the /api/auth/login and
+    // /api/auth/register prefixes (login/user, register/resend-otp stay
+    // reachable without a session; the subpaths below pin that).
+    it.each([
+      "/api/health",
+      "/api/auth/login",
+      "/api/auth/login/user",
+      "/api/auth/register/resend-otp",
+    ])(
       "case 11: %s → next() without calling getSessionFromRequest",
       async (path) => {
         sessionState.result = null;
