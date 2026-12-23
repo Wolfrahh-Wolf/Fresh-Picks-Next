@@ -98,7 +98,7 @@ are recorded here; environment variable names are referenced only.
 - Auth and permissions: none (public).
 - Request: `{username: string, password: string, role: "user"|"admin"}` — `username` and `password` required; `role` defaults to `"user"`.
 - Success response: `200` `{"status":"SUCCESS","role":"user"|"admin","redirect":"dashboard"|"admin/dashboard"}` + `Set-Cookie` session cookie.
-- Errors: `400` `Required fields missing` / `Invalid role`; `401` `Invalid username or password`; `429` `Too many login attempts. Try again in <n> minutes.` (5/15 min per account+IP, NFR-003).
+- Errors: `400` `Required fields missing` / `Invalid role`; `401` `Invalid username or password`; `429` `Too many login attempts. Try again later.` (5/15 min — user key username-only (D4), admin key username + raw XFF hop (FU candidate); NFR-003).
 - Compatibility notes: legacy looked the account up in `admins` or `users` by `role` and returned HTTP 200 + `status:"ERROR"` on bad credentials — now 401. Login bumps `session_version` (ADR-0004).
 
 ### `POST /api/auth/logout`
@@ -162,7 +162,7 @@ are recorded here; environment variable names are referenced only.
 - Auth and permissions: user session (401 if none; 403 `Admins must use /api/admin/me` for admin sessions).
 - Request: none.
 - Success response: `200` `{"status":"SUCCESS","data":{user_id, username, full_name, email, phone, address, session_version}}` — `data` is the caller's own profile row (password excluded); `session_version` is the caller's own session-cookie counter.
-- Errors: `404` `User not found`.
+- Errors: `401` `Not authenticated` (no session) / `Session expired. Please log in again.` (cookie `session_version` stale — FU3 D1/D2); `404` `User not found`.
 - Compatibility notes: legacy performed no role check — an admin session hit the `users` table with `admin_id` and got `User not found`; the new app rejects admin sessions explicitly.
 
 ### `PATCH /api/users/me`
@@ -170,7 +170,7 @@ are recorded here; environment variable names are referenced only.
 - Auth and permissions: user session — `401` `Not authenticated` without a valid session; `401` `Session expired. Please log in again.` when the session's `session_version` no longer matches `users.session_version` (stale session, e.g. password changed on another device). The route reads and updates only the session's own `users` row; there is no separate admin-role branch.
 - Request: `{full_name?, email?, phone?, address?}` — any subset of the four profile fields; **at least one** must be present (unrecognized keys are ignored). `email` must be a valid address; it is lower-cased before storing and checked against the other accounts' emails.
 - Success response: `200` `{"status":"SUCCESS","message":"Profile updated"}`. `session_version` is deliberately **not** bumped — the bump belongs to login, password change and password reset only (SECURITY.md, ADR-0004) — so the caller's own session cookie stays valid after the update.
-- Errors: `401` as above; `400` `A valid email is required` (invalid `email` format) / `No fields to update` (no recognized field present); `409` `Email already in use` (another account already holds that email — app-level check; the `users.email` column itself stays non-unique, DB.md); `500` on unexpected failure. **Never `404`** — the target is always the session's own row.
+- Errors: `401` as above; `400` `A valid email is required` (invalid `email` format) / `No fields to update` (no recognized field present); `409` `Email already in use` (another account already holds that email — app-level check; the `users.email` column itself is UNIQUE (`uq_users_email`, FU3 D7 — DB.md); the app-level 409 remains the friendly path); `500` on unexpected failure. **Never `404`** — the target is always the session's own row.
 - Compatibility notes: legacy updated **one field per request** (`{field, new_value}`, main_routes.py:1021) and wrote it unvalidated; the implemented contract accepts a partial multi-field body, format-validates `email`, and enforces email uniqueness at the app level.
 
 ### `POST /api/users/me/password/send-otp`

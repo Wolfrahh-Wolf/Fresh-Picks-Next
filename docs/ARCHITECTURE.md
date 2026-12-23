@@ -6,7 +6,7 @@ Requirements: `docs/PRD.md` (37 FRs, 12 NFRs). Locked versions: `docs/TECH-STACK
 
 ## Context and boundaries
 
-Fresh Picks is being migrated from a legacy Flask monolith (2 gunicorn workers on Render) to **one Next.js 15.5.29 App Router application** (TypeScript, React 19.3.0) that serves both the UI (server-rendered page shells + client interactivity) and the API (JSON route handlers). Backends: PostgreSQL 16 (`drizzle-orm 0.45.4` + `postgres.js 4.2.0`, migrations via `drizzle-kit 0.31.11`) and Redis 7 (`ioredis 6.1.1`), delivered as a multi-stage **non-root** image via Docker Compose.
+Fresh Picks is being migrated from a legacy Flask monolith (2 gunicorn workers on Render) to **one Next.js 16.5.1 App Router application** (TypeScript, React 19.3.0) that serves both the UI (server-rendered page shells + client interactivity) and the API (JSON route handlers). Backends: PostgreSQL 16 (`drizzle-orm 0.45.4` + `postgres.js 4.2.0`, migrations via `drizzle-kit 0.31.11`) and Redis 7 (`ioredis 6.1.1`), delivered as a multi-stage **non-root** image via Docker Compose.
 
 **System style (per level):**
 
@@ -33,14 +33,14 @@ Fresh Picks is being migrated from a legacy Flask monolith (2 gunicorn workers o
 | Ownership enforcement | User-scoped resources resolve only for the session's own user (or admin) | Service-layer authz on every cart/order/receipt/profile read and write; foreign IDs → 403/404 | FR-022, FR-023, N1 |
 | Receipt email reliability | Failures visible, retry offered | `OrderService.emailReceipt` returns the mailer result; failure → error response with retry (never silent success, never 500) | FR-024, N26, F4 |
 | OTP integrity | 6+ digits, salted hash at rest, constant-time compare, attempt-limited, indexed expiry (no full-table deletes) | `AuthOtpService` (hash + attempt counter + indexed expiry column) | FR-002, FR-006, N3–N5, N19 |
-| Login/OTP rate limiting | 429 past limits, values fixed in SECURITY.md | `AuthLoginService` / `AuthOtpService` limits (thresholds locked per resolved OQ-2: login 5/15 min per account+IP, OTP verify 5/flow, OTP send 3/hr/email) | FR-001, NFR-003 |
+| Login/OTP rate limiting | 429 past limits, values fixed in SECURITY.md | `AuthLoginService` / `AuthOtpService` limits (thresholds locked per resolved OQ-2: login 5/15 min — user key username-only (D4), admin key username + raw XFF (FU candidate) — OTP verify 5/flow, OTP send 3/hr/email) | FR-001, NFR-003 |
 | Password reset | Hashed token, 15-min validity, 3-hr cooldown per account | `AuthResetService` | FR-003, FR-004, N4, N5 |
-| Uniform session invalidation | All sessions die on change **and** reset | `session_version` bump + signed stateless cookie validation (ADR 0004) | FR-005, N8 |
+| Uniform session invalidation | All sessions die on change **and** reset | `session_version` bump + signed stateless cookie validation (ADR 0004); cache-backed version check — Redis key `sess:ver:<table>:<subject_id>`, 60 s TTL, one `DEL` per bump, GET failure fails open to a direct DB read (full model: SECURITY § Session model) | FR-005, N8 |
 | Webhook integrity | Tamper-proof, replay-safe, idempotent | `WebhookService`: HMAC-SHA256 signature, `ts`+`nonce` replay window (Redis SETNX), idempotent create on `payment.succeeded`; on `payment.failed` cancels still-`Order Placed` orders + restores stock, user's cart persists (resolved OQ-1) | FR-025, F5, N11 |
 | Live admin orders | Updates reach every admin container | SSE fan-out over Redis pub/sub, per-container subscriber (ADR 0003) | FR-028, N2 |
 | Admin list performance | Constant queries regardless of row count | Batched/indexed enrichment (eager joins, IN-sets), ≤ 5 queries per list/page | FR-030, N14, N19 |
 | Cache correctness | No stale authz, no divergent state | `CacheService`: caches only serializable/eager-query responses; keys embed role + subject scope; mutations invalidate by key; Redis mandatory (no per-process fallback, D4) | N22, N27 |
-| Config integrity | No import-time env snapshot; fail fast | Single config object built once in `src/lib/config` via the `instrumentation.ts` startup hook; unknown/missing values fail boot naming the variable; business config such as `FREEBIE_TRIGGER_AMOUNT` (freebie trigger amount, default 500 — FR-018) is part of the same validated object | NFR-004, N10, FR-018 |
+| Config integrity | No import-time env snapshot; fail fast | Config read from env on first mailer access (`src/lib/config`, memoized — no import-time snapshot); there is no `instrumentation.ts` startup hook; `validateEnv()` (missing values fail naming the variable) exists but is not wired to any boot path (FU3 docs alignment — FU candidate); business config such as `FREEBIE_TRIGGER_AMOUNT` (freebie trigger amount, default 500 — FR-018) is part of the same validated object | NFR-004, N10, FR-018 |
 | Structured logging | Machine-parseable, correlated | `src/lib/logger`: one JSON object per line, `request_id` on every line | NFR-005 |
 | Health | Liveness + readiness | `GET /api/health` (readiness: Postgres `SELECT 1` + Redis `PING`) | NFR-006 |
 | Graceful shutdown | No dropped in-flight requests | SIGTERM → stop accepting, drain within 10–30 s, close pools | NFR-007 |
@@ -60,7 +60,7 @@ Fresh Picks is being migrated from a legacy Flask monolith (2 gunicorn workers o
 | `src/lib/` | `config` (single-source startup config + fail-fast validation, NFR-004/N10), `logger` (structured JSON + request id, NFR-005), `errors` (typed errors → HTTP mapping), `ids` (collision-free `####` allocation, FR-036), `security` (HMAC, hashing helpers — algorithms/values in `docs/SECURITY.md`). |
 | `src/components/` | React UI components (Bootstrap 5.3.2). No business logic; data access only through thin client-boundary helpers that call `src/app/api/**`. |
 | `src/proxy.ts` | Thin edge gate (Next 16 named export `proxy`): CSRF origin check first (mutating request with a disallowed `Origin` → 403 JSON `Forbidden: invalid origin`), then the session gate on protected paths. Response families: page routes → 307 redirects (`/login/user` for unauthenticated user-protected pages, `/login/admin` for unauthenticated admin pages, `/dashboard` for authenticated non-admins on admin pages); API routes → JSON auth errors in the global envelope (`docs/API-CONTRACTS.md`): 401 `Not logged in` for unauthenticated user-protected **and** `/api/admin/*` paths, 403 `Admin only` for authenticated non-admins on `/api/admin/*`. Full authorization is **always re-checked in services** — the proxy never makes an authz decision on its own. |
-| `src/instrumentation.ts` | Next.js `register()` startup hook: build + validate config (fail-fast), initialize logger, connect pools, apply migrations before traffic. |
+| `src/instrumentation.ts` | **Does not exist (FU3 docs alignment).** Reality: config is read from env on first mailer access (memoized — no import-time snapshot); connection pools are created on demand; `validateEnv()` exists in `src/lib/config` but is not wired to any boot path (FU candidate); migrations are applied manually via `npm run db:migrate`. |
 
 **Test layout:** `tests/` — vitest unit + integration (dedicated test Postgres instance, never the dev DB); `e2e/` — Playwright against the compose stack.
 
@@ -104,14 +104,14 @@ Values and parameters (hashing algorithm, rate-limit numbers, cookie attributes,
 - **App ↔ Redis:** internal network only, never exposed; cached payloads contain no secrets and are authz-scoped (N27); nonce keys are write-once with TTL.
 - **Razorpay ↔ app (webhook):** HMAC-SHA256 signature over the payload, `ts`+`nonce` replay window, event-id idempotency (FR-025, F5, N11).
 - **App ↔ mail providers:** credentials from env only; OTP/reset secrets stored **hashed** (salted) and compared in constant time; OTP values never written to logs (FR-006).
-- **Secrets:** injected via env, validated once at startup (NFR-004/N10); never in code, logs, or client bundles; `.env.example` carries the complete name set, closing the legacy gaps (N11, N12).
+- **Secrets:** injected via env, read on first mailer access — memoized, no import-time snapshot (NFR-004/N10; `validateEnv()` exists but is not wired to any boot path — FU3 docs alignment); never in code, logs, or client bundles; `.env.example` carries the complete name set, closing the legacy gaps (N11, N12).
 - **Password hashing:** algorithm and parameters are **deliberately deferred to `docs/SECURITY.md`** and are not decided here.
 
 ## Deployment topology
 
 - One multi-stage Docker image: build on `node:24.23.0-alpine` → runtime runs **non-root**; `output: 'standalone'` with `public/` and `.next/static` copied in. The image runs the entire app (UI + API).
 - Compose services: `app` (**2 replicas** — the two-container requirement, A6/FR-028), `postgres:16.16-alpine` (named volume, healthcheck), `redis:7.4-alpine`. No external load balancer is required by the PRD; if one is placed in front, any rotation policy works (instances are stateless).
-- **Startup:** `instrumentation.ts` `register()` → config built + validated (fail-fast, named variable on error) → pools connect → migrations applied (`drizzle-orm/migrator`) → server accepts traffic. **Shutdown:** SIGTERM/SIGINT → stop accepting → drain in-flight requests and pending work within a 10–30 s window → close pools (NFR-007).
+- **Startup:** no startup hook exists — there is no `instrumentation.ts` (FU3 docs alignment): config validation (`validateEnv()`) is not wired to any boot path, pools are created on demand, and migrations are applied manually via `npm run db:migrate`. **Shutdown:** SIGTERM/SIGINT → stop accepting → drain in-flight requests and pending work within a 10–30 s window → close pools (NFR-007).
 - Full runbook (env matrix, ports, volumes, backups, rollout; key rotation: none after cutover, resolved OQ-5): `docs/DEPLOYMENT.md`.
 
 ## Observability
@@ -135,7 +135,7 @@ Values and parameters (hashing algorithm, rate-limit numbers, cookie attributes,
   - **D3 (drop, APPROVED):** root-level `test_api.py`/`test_db.py`/`test_mail.py` scripts; replaced by the new vitest + Playwright suite (N30).
   - **D4 (drop, APPROVED):** in-process `SimpleCache` fallback — divergent per-process cache is a hazard (N2 class); Redis is **mandatory** in the new app.
   - **OQ-1 (RESOLVED):** `payment.failed` webhook — legacy parity kept: cancel still-`Order Placed` orders and restore stock, and the user's cart **persists** after the cancellation (FR-025).
-  - **OQ-2 (RESOLVED):** rate-limit thresholds accepted as proposed: login 5/15 min per account+IP; OTP verify 5 attempts per flow; OTP send 3/hour/email (NFR-003; implementing values in `docs/SECURITY.md`).
+  - **OQ-2 (RESOLVED):** rate-limit thresholds accepted as proposed: login 5/15 min — user key username-only (D4), admin key username + raw XFF hop (FU candidate); OTP verify 5 attempts per flow; OTP send 3/hour/email (NFR-003; implementing values in `docs/SECURITY.md`).
   - **OQ-3 (RESOLVED):** NFR-008 locked — API p95 < 300 ms; interactive page loads < 1 s at p95 (single user, compose reference environment, 1,000 seeded rows).
   - **OQ-4 (RESOLVED):** admin order deletion — **soft delete** (user-approved deviation from legacy hard delete): the row is retained and marked, excluded from every admin list, stream, and analytics view; the marked row is the audit trail (FR-030).
   - **OQ-5 (RESOLVED):** legacy key rotation — **no rotation after cutover** (committed `.env` in legacy git history, F7); rotation remains an option when the legacy app is decommissioned.

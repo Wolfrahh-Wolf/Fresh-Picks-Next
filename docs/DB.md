@@ -17,7 +17,7 @@ Conventions:
 - **Database:** PostgreSQL (legacy ran Supabase-managed Postgres; the new app uses a Postgres instance per `docs/DEPLOYMENT.md`).
 - **ORM / migrator (new):** Drizzle ORM 0.45.4 + `drizzle-kit` 0.31.11 (ADR-0001); applied-migration bookkeeping in `drizzle.__drizzle_migrations` (dedicated `drizzle` schema — see Migration workflow).
 - **ORM / migrator (legacy, replaced):** SQLAlchemy 2.x + Alembic (3 revisions). Not ported — re-expressed as a single fresh Drizzle baseline (see Migrations and rollback).
-- **Connection:** pool managed by the runtime; the `instrumentation.ts` startup hook connects the pool and applies migrations before the server accepts traffic.
+- **Connection:** pool managed by the runtime, created on demand — there is no `instrumentation.ts` startup hook (FU3 docs alignment); migrations are applied manually via `npm run db:migrate` (not at startup).
 - **Driver types used:** `varchar(n)`, `integer`, `boolean`, `timestamptz`, `numeric(12,2)`, `serial` (auto-increment `integer` PKs).
 - **Health probe note:** the `/api/health` 503 observed during the 2026-12 migration verification was an **app-side Redis bug** — ioredis `connect()` is not idempotent on the shared singleton; fixed with a status-aware `ensureConnected()` in `src/lib/redis.ts`. It was never a database or environment problem: no `.env` / `REDIS_URL` change was made or is needed.
 
@@ -41,7 +41,7 @@ Not tables by design: the pending-checkout session (15-minute TTL) and all rate-
 
 | Name | Purpose | Key fields | Constraints |
 |---|---|---|---|
-| `users` | Customer account | user_id, username, password, email, session_version | UNIQUE username; email NOT unique |
+| `users` | Customer account | user_id, username, password, email, session_version | UNIQUE username; UNIQUE email (`uq_users_email`, FU3 D7) |
 | `admins` | Admin account | admin_id, username, password, session_version | UNIQUE username |
 | `products` | Sellable produce | veg_id, category, stock_g, price_per_1000g | CHECK stock_g >= 0 |
 | `free_items` | Freebie item | vf_id, stock_g, free_qty_g | CHECK stock_g >= 0 |
@@ -59,7 +59,7 @@ Not tables by design: the pending-checkout session (15-minute TTL) and all rate-
 | username | varchar(128) | NO | — | UNIQUE (unique index); login name |
 | password | varchar(256) | NO | — | werkzeug pbkdf2 hash; never plaintext |
 | full_name | varchar(128) | NO | — | |
-| email | varchar(128) | NO | — | **NOT unique** (legacy behaviour preserved) |
+| email | varchar(128) | NO | — | **UNIQUE** (`uq_users_email`, FU3 D7 2026-12-23 — supersedes legacy non-unique; app-level 409 remains the friendly path) |
 | phone | varchar(128) | NO | — | |
 | address | varchar(256) | NO | — | |
 | reset_token_hash | varchar(128) | YES | NULL | SHA-256 hash of the password-reset token (carried from legacy revision `4691536daafa`) |
@@ -191,6 +191,7 @@ Other constraints:
 | Table | Constraint | Type |
 |---|---|---|
 | users | username | UNIQUE index |
+| users | email | UNIQUE index (`uq_users_email`, FU3 D7) |
 | admins | username | UNIQUE index |
 | orders | razorpay_payment_id | UNIQUE (`uq_orders_razorpay_payment_id`) |
 | cart_items | (user_id, item_id) | UNIQUE (`uq_cart_user_item`) |
@@ -208,7 +209,7 @@ Legacy `ix_users_username` was a non-unique index sitting atop the `username` un
 |---|---|---|
 | users | PK user_id | login lookup, receipt owner |
 | users | uq username | login by username |
-| users | ix_users_email (email) | email lookup (email is NOT unique) |
+| users | uq_users_email (email) | email lookup + uniqueness enforcement (`uq_users_email` replaced `ix_users_email`, FU3 D7) |
 | users | ix_users_reset_token (reset_token_hash) | reset-token verification |
 | admins | PK admin_id | admin login |
 | admins | uq username | admin login by username |
@@ -239,7 +240,7 @@ Dropped from legacy: `ix_users_username` (redundant with the unique constraint);
 - **Order creation (one transaction):** validate every line against stock → decrement each → insert the `orders` row plus `order_items` (with `qty_g` snapshots) → delete the user's `cart_items`. Any failure rolls the whole order back.
 - **Cancel / soft delete (one transaction):** set `status = 'Cancelled'` (user self-cancel, OTP-gated) or `deleted_at` / `deleted_by` (admin soft delete, OQ-4); restore stock **exactly** from `order_items.qty_g` (N25). Soft-deleted rows stay in the table but out of every admin list, delivery stream and analytics view (`WHERE deleted_at IS NULL`); analytics additionally excludes `status = 'Cancelled'` (N20).
 - **OTP verify (one transaction):** load by `full_key` → reject if `expires_at < now()` → reject if `attempts >= 5` → compare the submitted code's salted hash in constant time → on success complete the flow, on failure `attempts + 1`. The **5-attempts-per-flow** counter lives in the DB (`otp_verifications.attempts`).
-- **Rate limits in Redis, not the DB:** OTP send **3/hr per email**; login **5/15-min per account+IP**; password reset **3/hr per email** — all TTL keys. The **pending-checkout session** (15-min TTL: pending slot, Razorpay order id, time, amount — the legacy Flask `session` keys `pending_slot`, `pending_rzp_order`, `pending_rzp_time`, `pending_rzp_amount`) is one Redis key with a 15-min TTL; there is no tenth table (stateless app, ADR-0004).
+- **Rate limits in Redis, not the DB:** OTP send **3/hr per email**; login **5/15-min** — user: username-only (`rl:login:user:<username>`, FU3 D4), admin: username + raw XFF hop (FU candidate); change password **1/hr per authenticated user id** (`rl:change-password:<user_id>`); password reset **3/hr per email** — all TTL keys. The **pending-checkout session** (15-min TTL: pending slot, Razorpay order id, time, amount — the legacy Flask `session` keys `pending_slot`, `pending_rzp_order`, `pending_rzp_time`, `pending_rzp_amount`) is one Redis key with a 15-min TTL; there is no tenth table (stateless app, ADR-0004).
 - **ID allocation (FR-036):** max-scan — `SELECT max(...)` + 1 inside the transaction; PK uniqueness is the race guard (on conflict: retry once, else surface the error — never silently reuse). Because soft-deleted order rows are retained, `ORD####` is never reused.
 - **OTP purge:** periodic (not per-request) `DELETE ... WHERE expires_at < now()` using `ix_otp_expires` — replaces the legacy full-table purge on every OTP request.
 
@@ -285,6 +286,8 @@ What lives in `src/db/migrations/`:
 | `0000_safe_midnight.sql` | **Generated baseline** — all nine tables, FKs, unique/CHECK constraints and indexes, including `session_version DEFAULT 0` on `users`/`admins`, `reset_token_hash`/`reset_token_expires` + `ix_users_reset_token`, and `is_free DEFAULT false` on `cart_items`/`order_items`. Verified on a throwaway database: 9 tables, defaults applied, idempotent re-run. |
 | `meta/_journal.json` | Journal — the ordered list of migrations. `npm run db:migrate` applies **only journal entries**. |
 | `meta/0000_snapshot.json` | Schema snapshot — the diff base for the next `db:generate`. |
+| `0001_warm_xavin.sql` | **Generated migration (FU3 D7, 2026-12-23)** — `users.email` UNIQUE via `uq_users_email` (replacing `ix_users_email`); dedupe pre-step verified manually before `drizzle-kit generate`; applied cleanly to a dev-DB copy and the dev DB. |
+| `meta/0001_snapshot.json` | Schema snapshot after D7 — the diff base for the next `db:generate`. |
 | `0001_baseline.sql` | **Legacy hand-written baseline** — kept for history only. **Outside the journal**, so `db:migrate` never applies it; do not re-add or extend it. |
 
 Schema-change workflow:

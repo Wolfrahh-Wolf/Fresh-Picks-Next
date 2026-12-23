@@ -11,7 +11,7 @@ Owner: architect. Status: draft
 5. **Bootstrap 5.3.2 + bootstrap-icons 1.11.3, no CDN.** Legacy loads both from CDN (`base.html` L12–17); the new app serves the same pinned versions locally (ARCHITECTURE: "No CDN … is introduced"). No other UI library is added; no Chart.js (analytics bars are pure CSS, as in legacy). The legacy client-side PDF dependency (html2pdf.js 0.10.1 CDN) does not carry over — receipts are server-generated (ADR-0002); the UI (download button) is unchanged.
 6. **Exact copy preservation.** User-visible strings (headings, buttons, toasts, alerts, modal text, emoji) are carried over verbatim from legacy, including known legacy copy bugs, which are preserved as-is and flagged under Open questions rather than silently "fixed" (a user-approved fix is recorded as an explicit deviation — OQ-2, 2026-12-06).
 7. **Uniform error surface.** All API errors render the uniform envelope `{"status":"ERROR","message":<string>}` (API-CONTRACTS conventions) into the page's existing alert box or toast, using the exact contract strings. HTTP codes are now meaningful (legacy sent 200 + `ERROR`); 429 bodies add `retry_after` (seconds) and a `Retry-After` header.
-8. **Every screen specifies its states.** Each screen below specifies loading, empty, error, success and permission-denied states, including the fixed states mandated for this spec: 409 insufficient stock, 429 rate limiting, expired pending checkout (15 min), `payment.failed` webhook outcome, admin soft-deleted orders, and the register/verify OTP split (no account before verify).
+8. **Every screen specifies its states.** Each screen below specifies loading, empty, error, success and permission-denied states, including the fixed states mandated for this spec: 409 insufficient stock, 429 rate limiting, expired pending checkout (15 min), `payment.failed` webhook outcome, admin soft-deleted orders, and the register/verify OTP split (account row created at register — FU3 D9; verify gates flow completion).
 9. **Responsive and accessibility as documented, not invented.** Legacy responsive rules and ARIA usage are documented verbatim in their sections. Anything legacy does not do is an open question, not a new requirement (all open questions were resolved by the user on 2026-12-06 — see Open questions; OQ-6 made four a11y gaps approved fixes).
 
 ## Information architecture
@@ -26,9 +26,9 @@ Three roles: **anonymous**, **user** (logged-in customer), **admin** (store oper
 |---|---|---|---|
 | `/`, `/presentation`, `/login/[role]`, `/register`, `/reset-password` | ✅ | ✅ | ✅ |
 | `/shop`, `/cart`, `/orders`, `/dashboard`, `/profile`, `/settings/security` (user pages) | → redirect `/login/user` | ✅ | → 403 |
-| `/admin/dashboard`, `/admin/inventory`, `/admin/users`, `/admin/orders`, `/admin/analytics` | → redirect `/login/admin` | → 403 | ✅ |
+| `/admin/dashboard`, `/admin/inventory`, `/admin/users`, `/admin/orders`, `/admin/analytics` | → redirect `/login/admin` | → 307 `/dashboard` | ✅ |
 
-- **New-app change (legacy gap F1):** legacy had no server-side gate on any of the 12 protected page routes — access was enforced only by client JS over `localStorage` (`base.html`). The new app gates all 12 via the edge middleware (session-cookie presence + role path guard; `/admin/*` → admin role) with full authorization re-checked in services (ARCHITECTURE § `src/middleware.ts`). Wrong-role page access renders a 403 page; no session renders a login redirect.
+- **New-app change (legacy gap F1):** legacy had no server-side gate on any of the 12 protected page routes — access was enforced only by client JS over `localStorage` (`base.html`). The new app gates all 12 via the edge proxy (`src/proxy.ts`, Next 16 named export `proxy`; CSRF origin check first, then session-cookie presence + role path guard; `/admin/*` → admin role) with full authorization re-checked in services (ARCHITECTURE § Components). Wrong-role on `/admin/*` pages → 307 redirect to `/dashboard`; no session → 307 login redirect (`/login/user` or `/login/admin` by path family).
 - **Role rendering is server-side now.** Legacy decided which navbar to show from `localStorage` (`user_id`/`role`); the new app server-renders the role from the session cookie. Same markup, same links.
 
 ### Navigation (legacy `base.html` L96–174, verbatim copy/icons)
@@ -122,7 +122,7 @@ Three roles: **anonymous**, **user** (logged-in customer), **admin** (store oper
 1. `/register`: the user fills the **full form up front** (username, email, password, confirm password) — legacy behaviour, kept.
 2. `POST /api/auth/register` validates (400 `All fields required` / `A valid email is required` / `Password must be 8+ chars with uppercase, lowercase, digit, and special character.`; 409 `Username already exists`; 429 OTP send 3/hr per email) → issues a **signed flow cookie (10-min TTL)** and sends the OTP email → the response opens the **static-backdrop OTP modal**.
 3. Modal actions: **Resend OTP** (`POST /api/auth/register/resend-otp`, 429 3/hr) and **Verify & Complete** (`POST /api/auth/register/verify` — the body **re-submits the full form**, N7 fix).
-4. **Success:** "Verified! Redirecting to login..." → `/login/user` after 1800 ms. The account row is created **at verify**, never before (N7).
+4. **Success:** "Verified! Redirecting to login..." → `/login/user` after 1800 ms. The account row was created **at register** — the pre-verify insert stands (FU3 D9); verify gates flow completion, not row creation.
 5. **Failure states:** 400 `OTP is required` / `Incorrect OTP. Please try again.` / `OTP expired or not found. Please request a new OTP.`; `restart_required:true` (missing/expired flow cookie or incomplete form) → **hide the modal** and show the form error "Please register again" (message `Registration session expired. Please register again.` / `Registration OTP session expired. Please register again.`); 429 after 5 failed verify attempts on one flow (flow invalidated, NFR-003); mailer failure → `otp_sent:false` with `otp_message` "Could not send OTP email. Use resend OTP."
 6. **New-app change (N7):** legacy created the account row on `register` and then verified; the new app creates it only on `verify`. UI flow shape (form → modal) is legacy.
 
@@ -206,7 +206,7 @@ Static marketing page. **Resolved (OQ-7, user-approved 2026-12-06):** keep the l
 
 - **Layout:** centered card; role icon 🛡️ (admin) / 🛒 (user); title "Admin Login" / "User Login"; sub-copy "Sign in to the administrator dashboard." / "Welcome back! Sign in to your account."; form: Username (label + `placeholder="Enter your username"`), Password (`placeholder="Enter your password"`), submit "Login" (btn). Unknown role segment falls back to `user`.
 - **Alert box** `#alertBox` (`.alert d-none`, `role="alert"`) for error/success.
-- **States:** loading — button spinner during `POST /api/auth/login`; error — alert with 400 `Required fields missing` / `Invalid role`, 401 `Invalid username or password`, 429 `Too many login attempts. Try again in <n> minutes.` (`retry_after` available); success — green alert → redirect after 800 ms (user → `/dashboard`, admin → `/admin/dashboard`).
+- **States:** loading — button spinner during `POST /api/auth/login`; error — alert with 400 `Required fields missing` / `Invalid role`, 401 `Invalid username or password`, 429 `Too many login attempts. Try again later.` (`retry_after` available); success — green alert → redirect after 800 ms (user → `/dashboard`, admin → `/admin/dashboard`).
 
 ### S4 — `/register` (public, `register.html`)
 

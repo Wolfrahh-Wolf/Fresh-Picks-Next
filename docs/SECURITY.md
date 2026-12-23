@@ -19,13 +19,13 @@ Owner: architect (reviewed with security-auditor). Status: draft
 - `POST /api/auth/login` — request `{username, password, role: "user"|"admin"}`.
 - `role` is a **table-lookup hint only** (which of `users`/`admins` to check). The session role is derived server-side from which table authenticated — the field can never grant a role.
 - Success → session minted + the account's `session_version` is bumped. Failure → `401 Invalid username or password` (uniform — no account enumeration); no session cookie set.
-- Rate limit: 5 attempts / 15 min per account+IP → `429 Too many login attempts. Try again in <n> minutes.` (NFR-003).
+- Rate limit: 5 attempts / 15 min → `429 Too many login attempts. Try again later.` (NFR-003). Key: **user login** is username-only — `rl:login:user:<username>` (FU3 D4: the raw `X-Forwarded-For` key component was removed); **admin login** still keys on `login:admin:<username>:<x-forwarded-for>` (`src/lib/rate-limit.ts` `loginRateLimit`) — normalizing the admin key is an FU candidate (same class as D4, outside FU3's source scope).
 
 ### Registration (email OTP — FR-002)
 
-- `POST /api/auth/register`: server-side form validation, username-uniqueness check, mint a 6+ digit OTP, store **only** as a salted hash, send the email, issue a signed short-lived flow cookie (10-min TTL, carries the flow's `client_token`). **No account row exists before verify**: the `users` row is created only inside the verify transaction. The new schema has no `is_verified` column — an unverified account cannot exist, structurally closing the legacy gap (N3-era `is_verified` set only by `seed.py`).
+- `POST /api/auth/register`: server-side form validation, username-uniqueness check, create the `users` row (`U####` id allocated inside the register transaction — the pre-verify insert stands, FU3 D9), mint a 6+ digit OTP stored **only** as a salted hash, send the email, and issue a signed short-lived flow cookie: `fp_flow` (10-min TTL, carries the flow's token + expiry), signed HMAC-SHA256 via `SESSION_HMAC_SECRET` under a domain-separated label (`src/lib/flow-cookie.ts`, FU3 D8). The OTP gates **flow completion, not account creation**. The schema has no `is_verified` column.
 - OTP hash formula: `otp_hash = hex(SHA-256(otp_salt || ":" || code))` with a per-code random `otp_salt` (`otp_verifications`, DB.md). (DB.md L163's digit wording was legacy residue — fixed 2026-12-06 to 6+ digits per FR-002/FR-006.)
-- `POST /api/auth/verify`: the full form is re-submitted with the OTP (no password is persisted pre-verify). Recomputed hash compared in constant time against `otp_hash`; success creates the account (`U####` id) in a single Postgres transaction. Wrong → `400 Incorrect OTP. Please try again.`; expired/missing → `400 OTP expired or not found. Please request a new OTP.`; **6th attempt → `429`** (5-attempt cap per flow, flow invalidated — `otp_verifications.attempts`, DB counter). Duplicate username → `409 Username already exists`. Resend re-issues the code and invalidates the old one.
+- `POST /api/auth/verify`: the full form is re-submitted with the OTP. Recomputed hash compared in constant time against `otp_hash`; success completes the flow (the account row already exists — FU3 D9: created at register). Wrong → `400 Incorrect OTP. Please try again.`; expired/missing → `400 OTP expired or not found. Please request a new OTP.`; **attempts exceeded → `429 Too many attempts. Please request a new OTP.`** (5-attempt cap per flow, `otp_verifications.attempts` DB counter; the OTP row is kept and further attempts stay 429 until expiry — FU3 commit 3). Resend re-issues the code and invalidates the old one.
 - Send limit: 3 sends / hour / email (Redis). OTPs are **never logged** (fixes N4) and **never stored plaintext** (fixes N5).
 
 ### Password reset (FR-003)
@@ -43,7 +43,7 @@ Owner: architect (reviewed with security-auditor). Status: draft
 - Cookie: name **`fp_session`**; attributes `HttpOnly=True`, `Secure=True` (always — no dev-mode bypass), `SameSite=Lax` (API-CONTRACTS baseline). Absolute expiry: **4 hours**, env-configurable (`SESSION_TTL_HOURS`, default 4) — ADR-0004 locks no duration.
 - Payload: `subject_id`, `role`, `session_version`, absolute expiry; signed with HMAC-SHA256 using `SESSION_HMAC_SECRET`.
 - `SESSION_HMAC_SECRET`: 32 random bytes (hex) from `.env` — the 4th approved secret (user-approved 2026-12-06, OQ-SEC-2 resolved); per ADR-0004, rotating it forces every session to re-login.
-- Per-request validation order: **signature → expiry → `session_version` vs DB** (Redis cache keyed by user id + version; cache miss → DB read).
+- Per-request validation order: **signature → expiry → `session_version` vs DB** — the version check is **cache-backed** (`src/lib/session-version.ts`, FU3 D10): key `sess:ver:<table>:<subject_id>` (e.g. `sess:ver:users:U0001`) = the current integer version; 60 s TTL; one `DEL` per bump invalidates every cookie of that subject (hook at all 6 increment sites). Redis GET failure → **fail-open to a direct DB read** (correct + logged, never 503); SET/DEL failure → noop; worst-case staleness ≤ 60 s. Hybrid state: 8 routes use the cached check, 5 legacy `users/me/*` routes still read the DB directly — migrating them is an FU backlog item.
 - **Redis down: authentication falls back to a direct DB read** (ADR-0004) — auth never fails closed. Only Redis-only protections fail closed: rate limits → 503, webhook nonce path → rejected until Redis recovers (Razorpay retries make it self-healing).
 - `session_version` is bumped on **login, password change, and password reset** (API-CONTRACTS) → every older cookie becomes 401. (Legacy bumped it only on reset, and the column was ORM-only with a latent `AttributeError` at `main_routes.py:437` — N8.)
 - Logout: `POST /api/auth/logout` deletes the cookie (same attributes, zero max-age) → the next authenticated call gets 401.
@@ -52,12 +52,12 @@ Owner: architect (reviewed with security-auditor). Status: draft
 
 ### Roles
 
-- Two roles: `user` and `admin`. The role is carried in the session-claim payload and is **always re-checked server-side in the service layer**. The edge middleware (`src/middleware.ts`) is a thin gate only (session-cookie presence; `/admin/*` path → admin role) — it never makes an authorization decision on its own (ARCHITECTURE).
+- Two roles: `user` and `admin`. The role is carried in the session-claim payload and is **always re-checked server-side in the service layer**. The edge proxy (`src/proxy.ts`, Next 16 named export `proxy`) is a thin gate only (CSRF origin check, then session-cookie presence; `/admin/*` path → admin role) — it never makes an authorization decision on its own (ARCHITECTURE § Components).
 - The `role` field in the login request is a table-lookup hint, never an authorization input (§ Authentication → Login).
 
 ### Page-level gate (fixes F1)
 
-- All 12 protected page routes are server-gated: **no session → redirect to login**; authenticated non-admin on `/admin/*` pages → **403 page**. Legacy enforced these pages only with client-side JS over `localStorage`.
+- All 12 protected page routes are server-gated: **no session → 307 redirect to login** (`/login/user` or `/login/admin` by path family); authenticated non-admin on `/admin/*` pages → **307 redirect to `/dashboard`**. Legacy enforced these pages only with client-side JS over `localStorage`.
 - Role rendering is server-side: the navbar is rendered from the session cookie, never from client storage.
 
 ### Data ownership (fixes N1; FR-022/FR-023)
@@ -84,7 +84,7 @@ Owner: architect (reviewed with security-auditor). Status: draft
 | Browser → Next.js API | bodies, cookies, headers, query strings | allow-list validation (§ Input validation), CSRF origin check, rate limits, server-authoritative values |
 | Browser → Razorpay checkout widget → API | postback fields (`razorpay_order_id`, `razorpay_payment_id`, `razorpay_signature`) | cryptographic signature + amount cross-check (§ Payment verification) |
 | Razorpay → `POST /api/webhook/razorpay` | raw body, `X-Razorpay-Signature` header | HMAC verification, `ts`+`nonce` replay window, idempotency (§ Webhook) |
-| App → mailer (Resend/SMTP) | outbound only | config validated once at startup (N10); failures surfaced, never silent |
+| App → mailer (Resend/SMTP) | outbound only | config read from env on first mailer access (memoized — no import-time snapshot; N10); `validateEnv()` exists but is not wired to boot (FU3 docs alignment); failures surfaced, never silent |
 | Postgres / Redis → app | data rows | typed Drizzle queries; data is never evaluated as code |
 
 ### Server-authoritative values (FR-013/FR-014; fixes N9)
@@ -101,7 +101,7 @@ Owner: architect (reviewed with security-auditor). Status: draft
 ### CSRF (NFR-002)
 
 - No CSRF token is used (the PRD's "without a valid token" phrasing is already flagged to the coordinator; the observable control below satisfies NFR-002).
-- Every state-changing request (POST/PATCH/DELETE) requires `Origin` (fallback `Referer`) to equal the site origin — otherwise **403**. `SameSite=Lax` is the baseline defense.
+- Every state-changing request (POST/PATCH/DELETE) requires `Origin` (fallback `Referer`) to equal the site origin — otherwise **403**. A request with **neither** header (curl/scripts) is allowed through (documented D3 allowance — browsers always send `Origin` on mutating requests, so the allowance does not weaken browser CSRF protection). Production requires a real `APP_URL`: without it the allowlist is empty and every presented `Origin`/`Referer` fails closed (blanket 403s surface the misconfiguration). `SameSite=Lax` is the baseline defense.
 - Exempt: `POST /api/webhook/razorpay` only (it is HMAC-verified). `POST /api/checkout/verify` is **not** exempt — the Razorpay widget posts from our own origin, so the origin check applies (API-CONTRACTS compatibility note).
 
 ### Secure headers (Next.js built-in `headers()` — no helmet, C1)
@@ -113,10 +113,11 @@ Owner: architect (reviewed with security-auditor). Status: draft
 
 | Limit | Window | Scope | Store |
 |---|---|---|---|
-| Login | 5 per 15 min | per account + IP | Redis |
+| Login | 5 per 15 min | user: username only (`rl:login:user:<username>`, D4); admin: username + raw XFF hop (FU candidate) | Redis |
 | OTP verify | 5 per flow | per flow | DB (`otp_verifications.attempts`) |
 | OTP send | 3 per hour | per email | Redis |
 | Password reset request | 3 per hour | per email | Redis |
+| Change password | 1 per hour | per authenticated user id (`rl:change-password:<user_id>`) | Redis |
 
 - Exceeding a limit → **429** with `retry_after` (seconds) added to the uniform error body **and** a `Retry-After` header.
 - Redis unavailable → rate-limited endpoints **fail closed with 503** (Redis is mandatory, NFR-004).
@@ -182,15 +183,15 @@ Owner: architect (reviewed with security-auditor). Status: draft
 
 | Defect | Sev. | Legacy behaviour (reference) | Fix in the new app | Mechanism in this doc |
 |---|---|---|---|---|
-| F1 | high | All 12 protected page routes ungated server-side; access enforced only by client JS over `localStorage` (inventory A, L138) | Middleware gate + service re-check; anonymous → login redirect; non-admin on `/admin/*` → 403 page | § Authorization → Page-level gate |
+| F1 | high | All 12 protected page routes ungated server-side; access enforced only by client JS over `localStorage` (inventory A, L138) | Proxy gate (`src/proxy.ts`) + service re-check; anonymous → 307 login redirect; non-admin on `/admin/*` → 307 `/dashboard` | § Authorization → Page-level gate |
 | N1 | high | Receipt PDF IDOR — any logged-in user could download any order's PDF (name, phone, email, address); `main_routes.py:1890-1907` | Ownership checked in the service before PDF render **and** before email send; foreign id → 403/404, no data leak | § Authorization → Data ownership |
-| N3 | high | 4-digit OTP, no verify attempt counter, non-constant-time compare; all OTP send/verify and login unlimited (`main_routes.py:275-276, 388-396`) | 6+ digit OTP; salted hash; 5 verify attempts per flow (DB counter) → 429; constant-time compare; account row created only at verify (no unverified rows can exist) | § Authentication → Registration |
+| N3 | high | 4-digit OTP, no verify attempt counter, non-constant-time compare; all OTP send/verify and login unlimited (`main_routes.py:275-276, 388-396`) | 6+ digit OTP; salted hash; 5 verify attempts per flow (DB counter) → 429; constant-time compare; account row created at register (FU3 D9 — the pre-verify insert stands; verify gates flow completion, not row creation) | § Authentication → Registration |
 | N4 | high | Plaintext OTP written to the log on every flow start (`main_routes.py:350-353`) | OTPs never logged; log field allow-list excludes codes and hashes | § Data Classification → PII |
 | N5 | high | Plaintext OTP stored in DB (`otp_code varchar(10)`, `models.py:236`) | `otp_hash` + `otp_salt` only (DB.md) | § Authentication → Registration |
 | N6 | high | Live SendGrid key hardcoded in three script files | No secrets in code or scripts; env-only; `.env.example` names only | § Data Classification → Secrets |
 | N8 | medium | `session_version` bumped only on password reset; change left old sessions valid; column was ORM-only with a latent `AttributeError` (`main_routes.py:437`) | Real `session_version` columns on `users` and `admins`; bumped on login, change, **and** reset → every older cookie 401 | § Authentication → Session model |
 | N9 | medium | No stock check on cart add or checkout; decrement clamped at 0 (oversell) (`main_routes.py:1237-1265, 1495-1556`) | Atomic conditional decrement in one transaction; 0 rows → `409 One or more items are no longer available in the requested quantity.`; never clamp, never partial order | § Trust Boundaries → Server-authoritative values |
-| N10 | medium | Mail config snapshotted from `os.environ` at import (two sources of truth) + placeholder fallback sender (`mail_service.py:21-32, 129`) | Single validated config object built once at startup (`src/lib/config`, instrumentation hook); missing values fail boot naming the variable; no placeholder fallback (NFR-004) | ARCHITECTURE → Config integrity (NFR-004) |
+| N10 | medium | Mail config snapshotted from `os.environ` at import (two sources of truth) + placeholder fallback sender (`mail_service.py:21-32, 129`) | Config read from env on first mailer access (memoized — no import-time snapshot); stub mailer hard-blocked in production (fatal throw); `src/lib/config` exports `validateEnv()` (missing values fail naming the variable) but it is not wired to any boot path — there is no `instrumentation.ts` (FU3 docs alignment; wiring it is an FU candidate); migrations applied manually via `npm run db:migrate` (NFR-004) | ARCHITECTURE → Config integrity (NFR-004) |
 
 ### Open questions
 
