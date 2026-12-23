@@ -2,7 +2,11 @@
  * Razorpay SDK wrapper — server-side only.
  *
  * In production: requires RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET at init time.
- * In test mode (NODE_ENV === "test"): delegates to src/lib/razorpay-stub.ts.
+ * The test stub (src/lib/razorpay-stub.ts) is enabled ONLY when the explicit
+ * runtime flag RAZORPAY_STUB === "true" AND NODE_ENV !== "production" — a
+ * production build compiles the stub branch away (the NODE_ENV clause is a
+ * compile-time define), so the stub is unreachable regardless of deployment
+ * env; the flag alone never activates it outside dev/test.
  *
  * SECURITY: All signatures use manual HMAC-SHA256 with timing-safe comparison.
  */
@@ -72,7 +76,7 @@ export async function createOrder(
   receipt: string,
   notes: Record<string, string>
 ): Promise<RazorpayOrderResult> {
-  if (process.env.NODE_ENV === "test") {
+  if (process.env.RAZORPAY_STUB === "true" && process.env.NODE_ENV !== "production") {
     const stub = await import("./razorpay-stub");
     return stub.createOrder(amount, receipt, notes) as RazorpayOrderResult;
   }
@@ -112,7 +116,7 @@ export async function verifySignature(
   razorpayPaymentId: string,
   razorpaySignature: string
 ): Promise<boolean> {
-  if (process.env.NODE_ENV === "test") {
+  if (process.env.RAZORPAY_STUB === "true" && process.env.NODE_ENV !== "production") {
     const stub = await import("./razorpay-stub");
     return stub.verifySignature(razorpayOrderId, razorpayPaymentId, razorpaySignature);
   }
@@ -136,7 +140,7 @@ export async function verifyWebhookSignature(
   rawBody: string,
   signature: string
 ): Promise<boolean> {
-  if (process.env.NODE_ENV === "test") {
+  if (process.env.RAZORPAY_STUB === "true" && process.env.NODE_ENV !== "production") {
     const stub = await import("./razorpay-stub");
     return stub.verifyWebhookSignature(rawBody, signature);
   }
@@ -158,7 +162,7 @@ export async function verifyWebhookSignature(
 export async function fetchOrder(
   orderId: string
 ): Promise<RazorpayOrderResult> {
-  if (process.env.NODE_ENV === "test") {
+  if (process.env.RAZORPAY_STUB === "true" && process.env.NODE_ENV !== "production") {
     const stub = await import("./razorpay-stub");
     return stub.fetchOrder(orderId) as RazorpayOrderResult;
   }
