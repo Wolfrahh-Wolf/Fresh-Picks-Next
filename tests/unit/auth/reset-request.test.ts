@@ -4,13 +4,20 @@
  * FU1: a malformed JSON body must return 400 with the generic error envelope
  * (previously the uncaught SyntaxError from req.json() fell through to 500).
  *
- * FU3 commit 4 (D6): the stored token must be 48 hex chars (24 bytes) so it
- * fits otp_verifications.client_token varchar(48); anti-enumeration
+ * FU3 commit 4 (D6): the reset token is 24 random bytes (48 hex) — kept for
+ * URL length/entropy. F4 (FU-backlog): hash-only storage — full_key =
+ * hex(SHA-256(rawToken)), client_token = 48-char hash-prefix placeholder;
+ * the raw token exists ONLY in the emailed reset URL. Anti-enumeration
  * "always 200" behavior pinned as a regression guard.
  */
 
+import crypto from "crypto";
 import { describe, it, expect, afterEach, vi } from "vitest";
 import type { NextRequest } from "next/server";
+
+// F4: shared sendEmail mock so the storage test can capture the emailed
+// reset URL (the only place the raw token is allowed to appear).
+const sendEmailMock = vi.hoisted(() => vi.fn().mockResolvedValue({ success: true }));
 
 describe("POST /api/auth/reset/request", () => {
   afterEach(() => {
@@ -29,7 +36,7 @@ describe("POST /api/auth/reset/request", () => {
       default: { connect: vi.fn(), get: vi.fn(), setex: vi.fn(), incr: vi.fn(), del: vi.fn(), ttl: vi.fn(), expire: vi.fn(), ping: vi.fn() },
     }));
     vi.doMock("@/lib/mailer", () => ({
-      sendEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendEmail: sendEmailMock,
     }));
     vi.doMock("@/lib/email-templates", () => ({
       passwordResetTemplate: vi.fn().mockReturnValue("<p>reset</p>"),
@@ -53,9 +60,10 @@ describe("POST /api/auth/reset/request", () => {
     expect(json.message).toBe("Invalid request body");
   });
 
-  // ── FU3 commit 4 (D6): token fits client_token varchar(48) ────────────
+  // ── F4: hash-only storage — raw token lives only in the URL ───────────
 
-  it("stores a 48-hex-char token that fits client_token varchar(48)", async () => {
+  it("stores hash-only (full_key = SHA-256 hash, client_token = 48-char prefix) and keeps the raw token in the URL only", async () => {
+    sendEmailMock.mockClear();
     const insertParams: unknown[][] = [];
     vi.doMock("@/db", () => ({
       default: Object.assign(
@@ -86,7 +94,7 @@ describe("POST /api/auth/reset/request", () => {
       },
     }));
     vi.doMock("@/lib/mailer", () => ({
-      sendEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendEmail: sendEmailMock,
     }));
     vi.doMock("@/lib/email-templates", () => ({
       passwordResetTemplate: "<p>{{ full_name or 'Customer' }} — {{ reset_url }}</p>",
@@ -105,14 +113,35 @@ describe("POST /api/auth/reset/request", () => {
     const json = await res.json();
     expect(json.message).toBe("If your email is registered, a password reset link has been sent.");
 
-    // FU3 commit 4 (D6): rawToken is inserted as client_token (varchar(48))
-    // AND full_key. 24 random bytes → exactly 48 hex chars; randomBytes(32)
-    // produced 64 hex chars and caused a guaranteed insert failure (500).
+    // F4: the raw token exists ONLY in the emailed reset URL — and the URL
+    // token stays 24 bytes / 48 hex (FU3 commit 4 (D6) length unchanged).
+    expect(sendEmailMock).toHaveBeenCalledTimes(1);
+    const html = sendEmailMock.mock.calls[0][0].html as string;
+    const urlMatch = html.match(/[?&]token=([0-9a-f]{48})/);
+    expect(urlMatch).not.toBeNull();
+    const urlToken = urlMatch![1];
+
+    // Stored values are hash-bound: full_key = hex(SHA-256(rawToken)),
+    // client_token = the 48-char prefix of that hash, otp_hash = the hash.
+    const expectedHash = crypto
+      .createHash("sha256")
+      .update(urlToken)
+      .digest("hex");
+
     expect(insertParams.length).toBe(1);
     const params = insertParams[0];
-    const clientToken = params[0] as string;
-    expect(clientToken).toMatch(/^[0-9a-f]{48}$/);
-    expect(clientToken.length).toBe(48); // fits varchar(48)
+    // INSERT binding order: client_token, full_key, otp_hash, recipient,
+    // expires_at (flow_key/purpose/otp_salt/attempts are inline SQL literals).
+    const [clientToken, fullKey, otpHash] = params as [string, string, string];
+    expect(fullKey).toMatch(/^[0-9a-f]{64}$/); // 64-hex SHA-256 ≤ varchar(200)
+    expect(fullKey).not.toContain(":"); // disjoint from "<clientToken>:<flowKey>" namespaces
+    expect(clientToken).toMatch(/^[0-9a-f]{48}$/); // fits varchar(48), unguessable
+    expect(clientToken.length).toBe(48);
+    expect(clientToken).toBe(expectedHash.slice(0, 48));
+    expect(fullKey).toBe(expectedHash);
+    expect(otpHash).toBe(expectedHash);
+    // The raw token is absent from every stored value.
+    expect(params).not.toContain(urlToken);
   });
 
   it("returns 200 with the anti-enumeration message for an unknown email (regression guard)", async () => {
@@ -138,7 +167,7 @@ describe("POST /api/auth/reset/request", () => {
       },
     }));
     vi.doMock("@/lib/mailer", () => ({
-      sendEmail: vi.fn().mockResolvedValue({ success: true }),
+      sendEmail: sendEmailMock,
     }));
     vi.doMock("@/lib/email-templates", () => ({
       passwordResetTemplate: "<p>reset</p>",

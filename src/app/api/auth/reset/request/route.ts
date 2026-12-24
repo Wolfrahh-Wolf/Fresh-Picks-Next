@@ -4,8 +4,9 @@
  * Password reset request (FR-003).
  *
  * - Keyed by email; always returns 200 (anti-enumeration).
- * - If the email exists: generates a hash-based token, stores in otp_verifications
- *   table with 15-min TTL, sends email with reset link.
+ * - If the email exists: generates a random token, stores ONLY its SHA-256
+ *   hash in otp_verifications (15-min TTL), sends email with the reset link
+ *   (the raw token exists only in that URL).
  * - Rate limit: 3 requests / hour / email via Redis.
  * - Redis error → 503 fail-closed.
  */
@@ -109,12 +110,17 @@ export async function POST(req: NextRequest) {
 
     // ── Generate token, store hash ───────────────────────────────
 
-    // Generate a random token and store only its SHA-256 hash.
-    // Token never appears in DB — only in the URL sent via email.
-    // FU3 commit 4 (D6): the token is inserted into
-    // otp_verifications.client_token (varchar(48)) — 24 random bytes
-    // produce exactly 48 hex chars; randomBytes(32) produced 64 and
-    // caused a guaranteed insert failure (500) on this path.
+    // F4 (FU-backlog): hash-only storage — the raw token exists ONLY in the
+    // reset URL sent via email; the DB stores hashes. full_key =
+    // hex(SHA-256(rawToken)) (64 hex ≤ varchar(200)) is the lookup key for
+    // reset/confirm; client_token (varchar(48) NOT NULL) = the first 48
+    // chars of that hash — an unguessable placeholder (reset rows have no
+    // client_token reader; verify-otp reads client_token for
+    // register/login/password_change flows only). 24 random bytes (48 hex)
+    // is kept for URL length/entropy, not for client_token width. full_key
+    // namespaces stay disjoint: register/login rows use
+    // "<clientToken>:<flowKey>" (always contains ":"), reset rows are bare
+    // 64-hex — uq_otp_full_key uniqueness holds across both.
     const rawToken = crypto.randomBytes(24).toString("hex");
     const tokenHash = crypto
       .createHash("sha256")
@@ -127,7 +133,7 @@ export async function POST(req: NextRequest) {
     // Store in otp_verifications with purpose 'password_reset'
     await pool`
       INSERT INTO otp_verifications (client_token, flow_key, full_key, otp_hash, otp_salt, recipient, purpose, expires_at, attempts)
-      VALUES (${rawToken}, 'password_reset', ${rawToken}, ${tokenHash}, '', ${emailLower}, 'password_reset', ${expiresAt}, 0)
+      VALUES (${tokenHash.slice(0, 48)}, 'password_reset', ${tokenHash}, ${tokenHash}, '', ${emailLower}, 'password_reset', ${expiresAt}, 0)
       ON CONFLICT (full_key) DO UPDATE
         SET otp_hash = EXCLUDED.otp_hash,
             otp_salt = EXCLUDED.otp_salt,

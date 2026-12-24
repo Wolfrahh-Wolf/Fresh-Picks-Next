@@ -4,7 +4,9 @@
  * Password reset confirmation (FR-003).
  *
  * - Accepts token (raw) + new_password.
- * - Hashes the raw token, does constant-time compare against stored hash.
+ * - F4: looks the row up by hex(SHA-256(raw token)) in full_key — the raw
+ *   token never touches the database. The constant-time compare of the
+ *   stored hash is kept as defense-in-depth.
  * - Single-use: deletes token after successful use.
  * - Bumps session_version on the user account.
  * - Returns 200 on success.
@@ -77,20 +79,24 @@ export async function POST(req: NextRequest) {
 
     // ── Hash the token and look up ───────────────────────────────
 
+    // F4: hash-as-key lookup — full_key binds the token's SHA-256 hash,
+    // never the raw token (no email in the body, no enumeration surface).
+    // recipient is folded into this SELECT (F4) — no second query needed.
     const tokenHash = crypto
       .createHash("sha256")
       .update(token)
       .digest("hex");
 
     const rows = await pool`
-      SELECT id, otp_hash, expires_at FROM otp_verifications
-      WHERE full_key = ${token} AND purpose = 'password_reset'
+      SELECT id, otp_hash, expires_at, recipient FROM otp_verifications
+      WHERE full_key = ${tokenHash} AND purpose = 'password_reset'
       ORDER BY created_at DESC LIMIT 1
     `;
     const typedRows = rows as unknown as Array<{
       id: number;
       otp_hash: string;
       expires_at: Date;
+      recipient: string;
     }>;
 
     if (typedRows.length === 0) {
@@ -122,11 +128,9 @@ export async function POST(req: NextRequest) {
 
     // ── Find user by email from the OTP record ───────────────────
 
-    // We need the user's email to find the user_id. The OTP record
-    // stores the recipient (email). Look it up.
-    const emailRows = await pool`SELECT recipient FROM otp_verifications WHERE id = ${record.id}`;
-    const typedEmailRows = emailRows as unknown as Array<{ recipient: string }>;
-    const email = typedEmailRows[0]?.recipient;
+    // The OTP record stores the recipient (email) — folded into the first
+    // SELECT above (F4).
+    const email = record.recipient;
 
     if (!email) {
       return NextResponse.json(
