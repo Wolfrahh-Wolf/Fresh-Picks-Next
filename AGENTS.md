@@ -2,6 +2,8 @@
 
 Core rules for every agent working in this repository. Agent definitions add role detail; they never override these rules.
 
+**No over-engineering / unwanted churn.** Do only what the task requires and stop. Do not volunteer extra work — large docs rewrites, comment/wording polish, speculative refactors, or accruing 'FU candidate' backlog — unless the user asks; surface optional extras as suggestions, never as unsolicited work. Prefer the smallest change that delivers the value.
+
 ## Project
 
 - Name: <project name>
@@ -74,6 +76,12 @@ Specifications describe intent. If code and a specification disagree, report it 
 5. **Commit & Sync.** After `tester` + `reviewer` (+ `security-auditor` if high-risk) pass, sync docs (`docs/`, `README.md`, `CHANGELOG.md`, `docs/TASKS.md`, `docs/MEMORY.md`), make the final commit, ask to push (unless told to keep local), and prompt the user to merge back into the base branch it was branched from or open a PR/merge to `main`.
 6. **Act immediately.** Delegate one outcome at a time with a complete brief in the same turn — never narrate a plan or file read without acting.
 
+## Workflow Efficiency
+
+- **Risk-tiered verification:** The full `tester` → `reviewer` → `security-auditor` chain runs ONLY for high-risk changes (per the `## Triage` risk definition: auth, sessions, payments, crypto, schema/migrations, sensitive data). Low-risk changes (comments, wording, UI copy, small logic covered by green gates) need per-commit gates (typecheck/lint/vitest) + a single `reviewer` pass — never stack the full chain on trivial work.
+- **Docs ride-along:** If a change alters behavior described in `docs/`, fix that doc section IN THE SAME COMMIT — no deferred mega docs-sync batches. Stale docs are debt; pay as you go.
+- **Backlog verdicts, not parking:** Every finding is either fixed in the current task or explicitly accepted as won't-fix with a one-line recorded reason. If parked/follow-up items exceed ~5, triage (fix or formally drop) before adding new ones — the backlog must not accrete indefinitely.
+
 ## Handoff
 
 Subagents start with fresh context. Task files live at `.agents/tasks/<kebab-slug>.md` (from `.agents/tasks/TEMPLATE.md`). Only the coordinator updates status, evidence, findings, and decisions; `architect` fills plan, files in scope, and acceptance criteria; when `architect` is not in the route, the coordinator records acceptance criteria from the user's request.
@@ -128,3 +136,21 @@ Ask the user (stating action, target, risk, rollback) before: deploying, publish
 - Never read, print, log, or commit secrets (use `.env.example` for names). One writer per file at a time. Never weaken, skip, or delete tests.
 - Never commit to `main` or protected branches; create a dedicated branch per task via `git` CLI, make small logical commits, and use capitalized type + description (e.g. `Feat(scope): Capitalized Description`).
 - Commit format: `Type(scope): Title Case Description` — e.g. `Fix(ci): Pin Node.js to 20 LTS for ESLint Compatibility`. Title Case: capitalize major words (nouns, verbs, adjectives, adverbs, pronouns); lowercase short prepositions (to, for, in, on, at), articles (a, an, the), and coordinating conjunctions (and, but, or) unless first/last word; preserve brand/tech names (Node.js, LTS, ESLint, npm, GitHub).
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
+
+<!-- BEGIN:nextjs-agent-upgrade -->
+
+## Next.js upgrade reminders
+
+Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
+
+<!-- END:nextjs-agent-upgrade -->
