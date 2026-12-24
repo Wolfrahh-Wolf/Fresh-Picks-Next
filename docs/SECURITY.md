@@ -19,7 +19,7 @@ Owner: architect (reviewed with security-auditor). Status: draft
 - `POST /api/auth/login` — request `{username, password, role: "user"|"admin"}`.
 - `role` is a **table-lookup hint only** (which of `users`/`admins` to check). The session role is derived server-side from which table authenticated — the field can never grant a role.
 - Success → session minted + the account's `session_version` is bumped. Failure → `401 Invalid username or password` (uniform — no account enumeration); no session cookie set.
-- Rate limit: 5 attempts / 15 min → `429 Too many login attempts. Try again later.` (NFR-003). Key: **user login** is username-only — `rl:login:user:<username>` (FU3 D4: the raw `X-Forwarded-For` key component was removed); **admin login** still keys on `login:admin:<username>:<x-forwarded-for>` (`src/lib/rate-limit.ts` `loginRateLimit`) — normalizing the admin key is an FU candidate (same class as D4, outside FU3's source scope).
+- Rate limit: 5 attempts / 15 min → `429 Too many login attempts. Try again later.` (NFR-003). Key: **user login** is username-only — `rl:login:user:<username>` (FU3 D4: the raw `X-Forwarded-For` key component was removed); **admin login** is username-only — `rl:login:admin:<username>` (route-local limiter in `src/app/api/auth/login/admin/route.ts`, mirroring D4 — FU3 auditor F1, fixed 2026-12-24, commit `46341ce`).
 
 ### Registration (email OTP — FR-002)
 
@@ -113,7 +113,7 @@ Owner: architect (reviewed with security-auditor). Status: draft
 
 | Limit | Window | Scope | Store |
 |---|---|---|---|
-| Login | 5 per 15 min | user: username only (`rl:login:user:<username>`, D4); admin: username + raw XFF hop (FU candidate) | Redis |
+| Login | 5 per 15 min | user: username only (`rl:login:user:<username>`, D4); admin: username only (`rl:login:admin:<username>`, F1 fix 2026-12-24) | Redis |
 | OTP verify | 5 per flow | per flow | DB (`otp_verifications.attempts`) |
 | OTP send | 3 per hour | per email | Redis |
 | Password reset request | 3 per hour | per email | Redis |

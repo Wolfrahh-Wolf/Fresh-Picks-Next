@@ -64,5 +64,6 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **CSRF exemption narrowed** — state-changing (POST/PATCH/DELETE) requests are Origin-checked with Referer fallback; ONLY the Razorpay webhook is exempt (own HMAC-SHA256 auth); public paths are no longer CSRF-exempt; production requires a real `APP_URL` (missing → empty allowlist, fail-closed 403) (2026-12-24)
 - **`fp_flow` cookie signing** — HMAC-SHA256 via SESSION_HMAC_SECRET (domain-separated `fp_flow|<token>:<expiry>`, timing-safe compare); tampered or unsigned flow cookies rejected (2026-12-24)
 - **User-login rate-limit key** — normalized to username-only (`rl:login:user:<username>`); X-Forwarded-For rotation can no longer reset the 5/15-min budget (2026-12-24)
+- **Admin-login rate-limit key** — normalized to username-only (`rl:login:admin:<username>`); raw X-Forwarded-For component removed (mirrors the D4 user-login fix; FU3 auditor finding F1); limiter contract unchanged — 5/15-min, 429 + Retry-After, fail-closed 503 (2026-12-24)
 - **Change-password OTP attempts** — failed attempts now counted; capped at 5 per flow → 429 until a new OTP is requested (2026-12-24)
 - **Password-reset request token** — 24 random bytes → 48 hex chars, fits `client_token varchar(48)` (was 64 chars → guaranteed insert failure/500) (2026-12-24)
