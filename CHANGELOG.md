@@ -12,6 +12,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - Unit test for multi-field `PATCH /api/users/me` contract
 - **OTP id allocation module** — `src/lib/ids`: numeric-aware max-scan over the text `user_id` column (FR-036), username/email family guard, in-transaction allocation, PK-scoped conflict retry (acts only on `users_pkey` violations) (2026-12-21)
 - **OTP flow test hardening** — cookie-attribute pins (HttpOnly/Path/SameSite on issue and clear) and SUBSTRING lookup SQL-shape pin (2026-12-21)
+- **Boot-time env validation** — environment validation wired to the Next.js boot hook (`src/instrumentation.ts`); production fails fast naming the missing variable, dev/test warns and continues (2026-12-24)
 
 ### Changed
 
@@ -67,3 +68,4 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Admin-login rate-limit key** — normalized to username-only (`rl:login:admin:<username>`); raw X-Forwarded-For component removed (mirrors the D4 user-login fix; FU3 auditor finding F1); limiter contract unchanged — 5/15-min, 429 + Retry-After, fail-closed 503 (2026-12-24)
 - **Change-password OTP attempts** — failed attempts now counted; capped at 5 per flow → 429 until a new OTP is requested (2026-12-24)
 - **Password-reset request token** — 24 random bytes → 48 hex chars, fits `client_token varchar(48)` (was 64 chars → guaranteed insert failure/500) (2026-12-24)
+- **Password-reset token hashing** — reset tokens are now stored hash-only (SHA-256); the raw token is never persisted (2026-12-24)
