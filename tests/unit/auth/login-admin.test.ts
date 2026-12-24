@@ -8,6 +8,7 @@
  * - Success: OTP sent (200)
  * - Rate limit exceeded (429)
  * - Redis down (503)
+ * - Username-only limiter key (spoofed XFF cannot rotate it)
  */
 
 import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
@@ -58,10 +59,12 @@ describe("POST /api/auth/login/admin", () => {
         connect: vi.fn().mockResolvedValue(undefined),
         get: vi.fn().mockResolvedValue(null),
         setex: vi.fn(),
-        incr: vi.fn(),
+        // FU3 auditor F1: the route-local limiter counts via INCR — default
+        // to "first attempt in window" so auth-path tests stay deterministic.
+        incr: vi.fn().mockResolvedValue(1),
         del: vi.fn(),
-        ttl: vi.fn(),
-        expire: vi.fn(),
+        ttl: vi.fn().mockResolvedValue(900),
+        expire: vi.fn().mockResolvedValue(1),
         ping: vi.fn(),
       },
     }));
@@ -71,9 +74,6 @@ describe("POST /api/auth/login/admin", () => {
       generateSalt: vi.fn().mockReturnValue("salt"),
       hashOtp: vi.fn().mockReturnValue("hash"),
       getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
-    }));
-    vi.doMock("@/lib/rate-limit", () => ({
-      loginRateLimit: vi.fn().mockResolvedValue({ allowed: true, retryAfter: 0, temporary: false }),
     }));
     vi.doMock("@/lib/auth/otp-email", () => ({
       sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
@@ -118,9 +118,6 @@ describe("POST /api/auth/login/admin", () => {
     }));
 
     vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(false) }));
-    vi.doMock("@/lib/rate-limit", () => ({
-      loginRateLimit: vi.fn().mockResolvedValue({ allowed: true, retryAfter: 0, temporary: false }),
-    }));
 
     vi.resetModules();
     const { POST } = await import("@/app/api/auth/login/admin/route");
@@ -235,8 +232,20 @@ describe("POST /api/auth/login/admin", () => {
   // ── Rate Limit ───────────────────────────────────────────────────────
 
   it("returns 503 when Redis is down (temporary)", async () => {
-    vi.doMock("@/lib/rate-limit", () => ({
-      loginRateLimit: vi.fn().mockResolvedValue({ allowed: false, retryAfter: 300, temporary: true }),
+    // FU3 auditor F1: the route-local limiter fails closed (temporary=true)
+    // when Redis errors — same contract as the previous shared helper.
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        incr: vi.fn().mockRejectedValue(new Error("ECONNREFUSED")),
+        expire: vi.fn(),
+        ttl: vi.fn(),
+        del: vi.fn(),
+        get: vi.fn(),
+        setex: vi.fn(),
+        ping: vi.fn(),
+      },
     }));
 
     vi.resetModules();
@@ -251,8 +260,20 @@ describe("POST /api/auth/login/admin", () => {
   });
 
   it("returns 429 when login rate limit exceeded", async () => {
-    vi.doMock("@/lib/rate-limit", () => ({
-      loginRateLimit: vi.fn().mockResolvedValue({ allowed: false, retryAfter: 600, temporary: false }),
+    // FU3 auditor F1: the sixth attempt within the window trips the
+    // route-local counter; retry_after still reflects the remaining TTL.
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        incr: vi.fn().mockResolvedValue(6), // > maxAttempts (5)
+        expire: vi.fn(),
+        ttl: vi.fn().mockResolvedValue(600),
+        del: vi.fn(),
+        get: vi.fn(),
+        setex: vi.fn(),
+        ping: vi.fn(),
+      },
     }));
 
     vi.resetModules();
@@ -266,6 +287,89 @@ describe("POST /api/auth/login/admin", () => {
     expect(json.message).toBe("Too many login attempts. Try again later.");
     expect(json.retry_after).toBe(600);
     expect(res.headers.get("Retry-After")).toBe("600");
+  });
+
+  // ── FU3 auditor F1: username-only rate-limit key (mirrors D4) ─────────
+
+  it("keys the limiter on username only — spoofed XFF cannot rotate it", async () => {
+    const incrKeys: string[] = [];
+    const counters = new Map<string, number>();
+
+    vi.doMock("@/db", () => ({
+      default: Object.assign(
+        async function pool(strings: TemplateStringsArray, ..._vals: unknown[]) {
+          if (strings[0]?.includes("SELECT")) {
+            return [{
+              admin_id: "A1001",
+              password: "$2b$12$realhash",
+              session_version: 0,
+              email: "admin@example.com",
+            }];
+          }
+          return [];
+        },
+        { begin: vi.fn(), on: vi.fn(), end: vi.fn() }
+      ),
+    }));
+
+    vi.doMock("@/lib/redis", () => ({
+      ensureConnected: vi.fn().mockResolvedValue(undefined),
+      default: {
+        connect: vi.fn().mockResolvedValue(undefined),
+        get: vi.fn().mockResolvedValue(null),
+        setex: vi.fn(),
+        incr: vi.fn(async (key: string) => {
+          incrKeys.push(key);
+          const next = (counters.get(key) ?? 0) + 1;
+          counters.set(key, next);
+          return next;
+        }),
+        del: vi.fn(),
+        ttl: vi.fn().mockResolvedValue(900),
+        expire: vi.fn().mockResolvedValue(1),
+        ping: vi.fn(),
+      },
+    }));
+
+    vi.doMock("@/lib/auth", () => ({ verifyPassword: vi.fn().mockResolvedValue(true) }));
+    vi.doMock("@/lib/otp", () => ({
+      generateOtp: vi.fn().mockReturnValue("123456"),
+      generateSalt: vi.fn().mockReturnValue("salt"),
+      hashOtp: vi.fn().mockReturnValue("hash"),
+      getOtpExpiry: vi.fn().mockReturnValue(new Date(Date.now() + 600000)),
+    }));
+    vi.doMock("@/lib/auth/otp-email", () => ({
+      sendOtpLoginEmail: vi.fn().mockResolvedValue({ success: true }),
+    }));
+
+    vi.resetModules();
+    const { POST } = await import("@/app/api/auth/login/admin/route");
+
+    // Same account, two different spoofed X-Forwarded-For chains.
+    await POST(
+      makeLoginRequest(
+        { username: "testadmin", password: "correctpass" },
+        { "x-forwarded-for": "1.2.3.4, 5.6.7.8" }
+      )
+    );
+    await POST(
+      makeLoginRequest(
+        { username: "testadmin", password: "correctpass" },
+        { "x-forwarded-for": "9.9.9.9, 8.8.8.8", "x-real-ip": "4.4.4.4" }
+      )
+    );
+
+    // Both requests must hit the SAME username-only limiter key; neither
+    // spoofed chain may appear in it (F1, mirroring D4: treat-as-exposed
+    // deployment). The shared counter proves the 5/15-min budget is
+    // consumed once per username — XFF rotation cannot reset it.
+    expect(incrKeys).toEqual(["rl:login:admin:testadmin", "rl:login:admin:testadmin"]);
+    expect([...counters.values()]).toEqual([2]);
+    for (const key of incrKeys) {
+      expect(key).not.toContain("1.2.3.4");
+      expect(key).not.toContain("9.9.9.9");
+      expect(key).not.toContain("4.4.4.4");
+    }
   });
 
   // ── FU1: malformed JSON body ───────────────────────────────────────────

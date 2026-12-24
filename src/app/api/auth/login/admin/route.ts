@@ -4,7 +4,7 @@
  * Authenticate an admin by username + password.
  * On success: generate OTP, store salted hash, send email.
  *
- * Rate limit: 5 attempts per 15 min per account+IP (Redis-backed).
+ * Rate limit: 5 attempts per 15 min per account (username-only key; Redis-backed).
  * SECURITY: anti-enumeration — same message for unknown user vs wrong password.
  */
 
@@ -13,10 +13,53 @@ import pool from "@/db";
 import { verifyPassword } from "@/lib/auth";
 import { generateOtp, generateSalt, hashOtp, getOtpExpiry } from "@/lib/otp";
 import crypto from "crypto";
-import { loginRateLimit } from "@/lib/rate-limit";
+import redis, { ensureConnected } from "@/lib/redis";
 import { sendOtpLoginEmail } from "@/lib/auth/otp-email";
 import { delSessionVersionKey } from "@/lib/session-version";
 import { signFlowCookie } from "@/lib/flow-cookie";
+
+// ── Rate limiter (Redis-backed) ────────────────────────────────────────
+
+/**
+ * Username-only windowed counter. Mirrors the window semantics of the
+ * previous shared loginRateLimit call (5 attempts per 15 min, EXPIRE on
+ * first hit, TTL-based retry-after, fail closed with temporary=true when
+ * Redis is down) so the response contract stays byte-identical.
+ */
+async function checkRateLimit(
+  key: string
+): Promise<{ allowed: boolean; retryAfter: number; temporary?: boolean }> {
+  const maxAttempts = 5;
+  const windowMs = 15 * 60 * 1000; // 15 minutes
+
+  try {
+    await ensureConnected();
+
+    const current = await redis.incr(key);
+    if (current === 1) {
+      // First request in this window — set TTL
+      await redis.expire(key, Math.ceil(windowMs / 1000));
+      return { allowed: true, retryAfter: 0 };
+    }
+
+    // Get remaining TTL to calculate retry-after
+    const ttl = await redis.ttl(key);
+    if (ttl <= 0) {
+      // Window expired between incr and ttl — allow
+      await redis.del(key);
+      return { allowed: true, retryAfter: 0 };
+    }
+
+    if (current > maxAttempts) {
+      return { allowed: false, retryAfter: ttl };
+    }
+
+    return { allowed: true, retryAfter: 0 };
+  } catch {
+    // Redis down → fail closed with temporary flag
+    return { allowed: false, retryAfter: 300, temporary: true };
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -44,8 +87,12 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const ip = req.headers.get("x-forwarded-for") ?? "unknown";
-    const rateResult = await loginRateLimit("admin", username, ip);
+    // FU3 auditor F1 (mirrors D4 in login/user): username-only limiter key.
+    // A raw client-supplied X-Forwarded-For segment let an attacker rotate
+    // the key per request, resetting the 5/15-min budget per username
+    // (unlimited online password guesses + bcrypt CPU load).
+    const rateKey = `rl:login:admin:${username}`;
+    const rateResult = await checkRateLimit(rateKey);
     if (rateResult.temporary) {
       return NextResponse.json(
         {
