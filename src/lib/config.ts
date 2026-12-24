@@ -144,7 +144,7 @@ export function getSessionTtlHours(): number {
 
 /**
  * Get FREEBIE_TRIGGER_AMOUNT from environment.
- * Defaults to 5000 if not set.
+ * Defaults to 500 if not set.
  */
 export function getFreebieTriggerAmount(): number {
   const val = process.env.FREEBIE_TRIGGER_AMOUNT;
@@ -152,5 +152,5 @@ export function getFreebieTriggerAmount(): number {
     const n = parseInt(val, 10);
     if (!isNaN(n) && n > 0) return n;
   }
-  return 5000; // default
+  return 500; // default
 }

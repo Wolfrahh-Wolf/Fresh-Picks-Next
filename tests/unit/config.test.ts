@@ -182,22 +182,22 @@ describe("Config Validation", () => {
     expect(getFreebieTriggerAmount()).toBe(750);
   });
 
-  it("returns default 5000 when FREEBIE_TRIGGER_AMOUNT is missing", async () => {
+  it("returns default 500 when FREEBIE_TRIGGER_AMOUNT is missing", async () => {
     setupEnv({ FREEBIE_TRIGGER_AMOUNT: "" });
     const { getFreebieTriggerAmount } = await import("@/lib/config");
-    expect(getFreebieTriggerAmount()).toBe(5000);
+    expect(getFreebieTriggerAmount()).toBe(500);
   });
 
-  it("returns default 5000 when FREEBIE_TRIGGER_AMOUNT is invalid", async () => {
+  it("returns default 500 when FREEBIE_TRIGGER_AMOUNT is invalid", async () => {
     setupEnv({ FREEBIE_TRIGGER_AMOUNT: "abc" });
     const { getFreebieTriggerAmount } = await import("@/lib/config");
-    expect(getFreebieTriggerAmount()).toBe(5000);
+    expect(getFreebieTriggerAmount()).toBe(500);
   });
 
-  it("returns default 5000 when FREEBIE_TRIGGER_AMOUNT is negative", async () => {
+  it("returns default 500 when FREEBIE_TRIGGER_AMOUNT is negative", async () => {
     setupEnv({ FREEBIE_TRIGGER_AMOUNT: "-100" });
     const { getFreebieTriggerAmount } = await import("@/lib/config");
-    expect(getFreebieTriggerAmount()).toBe(5000);
+    expect(getFreebieTriggerAmount()).toBe(500);
   });
 
   // ── getSessionTtlHours ───────────────────────────────────────────────
