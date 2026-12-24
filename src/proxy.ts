@@ -117,13 +117,9 @@ export async function proxy(req: NextRequest) {
     "/shop",
     "/cart",
     "/orders",
-    "/api/users/me",
-    "/api/users/me/patch",
-    "/api/users/me/password",
+    // "/api/users" subsumes all /api/users/* via startsWith — including
+    // /api/users/me{,/patch,/password}; subpaths need no separate entries.
     "/api/users",
-    "/api/users/me",
-    "/api/users/me/patch",
-    "/api/users/me/password",
     "/api/orders",
     "/api/cart",
     "/api/checkout",

@@ -67,15 +67,17 @@ function timingSafeCompare(a: string, b: string): boolean {
 
 // ── Config ──────────────────────────────────────────────────────────────────
 
-// Domain-separation label: the HMAC input is `fp_flow|<token>:<expiry>`, so
-// the raw value signed for fp_session (or anything else) never validates.
+// Domain-separation label: the HMAC input is
+// `fp_flow|<base64url(token:expiryISO)>` — flowMessage() signs the
+// base64url-encoded payload, not the raw pair — so the raw value signed
+// for fp_session (or anything else) never validates.
 const FLOW_COOKIE_LABEL = "fp_flow";
 
 function getHmacSecret(): string {
   const secret = process.env.SESSION_HMAC_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error(
-      "SESSION_HMAC_SECRET must be set and at least 32 hex chars (32 bytes)"
+      "SESSION_HMAC_SECRET must be set and at least 32 characters long (SECURITY.md recommends 64 hex chars = 32 random bytes)"
     );
   }
   return secret;

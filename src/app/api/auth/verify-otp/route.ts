@@ -160,15 +160,14 @@ export async function POST(req: NextRequest) {
       if (recipient) {
         // FU2-e: was "ORDER BY created_at DESC NULLS LAST" — users has NO
         // created_at column (DB.md:44; schema.ts), so this 500'd on every
-        // register verification. Replacement rationale is DETERMINISM, not
-        // recency (bundle (c)): email is NOT unique (DB.md:44, pending the
-        // FU3 UNIQUE decision) so rows can duplicate; ordering by the PK
-        // gives a total, stable pick. The ordering is lexicographic, so
-        // "higher U#### ≈ newer" holds only within a 4-digit family — at
-        // the ####→##### boundary {U9999, U10000} ranks U9999 higher (ids.ts
-        // documents the widening). Whether to order by length(user_id) DESC
-        // or make email UNIQUE is deferred to FU3 — do NOT change the
-        // ORDER BY here. NULLS LAST was moot — the PK is never null.
+        // register verification; NULLS LAST was moot anyway (the PK is
+        // never null). Replaced with ORDER BY user_id DESC — rationale is
+        // DETERMINISM, not recency. FU3 D7 has since delivered: email is
+        // UNIQUE (uq_users_email, migration 0001_warm_xavin), so this
+        // lookup matches at most one row. The ORDER BY stays
+        // (deterministic, harmless) — do NOT change it. (The old
+        // lexicographic "U#### ≈ newer" caveat only applied while
+        // duplicate emails were possible.)
         const userResult = await pool`SELECT user_id, session_version FROM users WHERE email = ${recipient} ORDER BY user_id DESC LIMIT 1`;
         const userRows = userResult as unknown as Array<{ user_id: string; session_version: number }>;
         if (userRows.length === 0) {

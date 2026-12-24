@@ -90,7 +90,7 @@ function getHmacSecret(): string {
   const secret = process.env.SESSION_HMAC_SECRET;
   if (!secret || secret.length < 32) {
     throw new Error(
-      "SESSION_HMAC_SECRET must be set and at least 32 hex chars (32 bytes)"
+      "SESSION_HMAC_SECRET must be set and at least 32 characters long (SECURITY.md recommends 64 hex chars = 32 random bytes)"
     );
   }
   return secret;

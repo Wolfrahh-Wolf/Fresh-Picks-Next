@@ -169,7 +169,11 @@ export async function POST(req: NextRequest) {
     // uq_users_username index (0001_baseline.sql:19), where a concurrent
     // same-username race cannot be fixed by re-allocation — surface
     // immediately instead of wasting a transaction + skipping an id.
-    // Account-creation timing is unchanged (FU3 decision pending).
+    // Account-creation timing (FU3 D9 — DECIDED): the pre-verify insert IS
+    // the design — the users row + bcrypt hash are created here at register;
+    // verify-otp gates flow completion. FU3 D7 made email UNIQUE
+    // (uq_users_email, 0001_warm_xavin), so a concurrent same-email
+    // register surfaces immediately too — same class as the username race.
     const createUser = async (): Promise<void> => {
       await pool.begin(async (tx) => {
         const userId = await nextUserId(tx);
