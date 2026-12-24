@@ -2,8 +2,8 @@
  * Unit tests for Rate Limiting Service (src/lib/rate-limit.ts)
  *
  * Covers:
- * - checkWindowCounter: first/within/exceeded limit, Redis down
- * - loginRateLimit, otpSendRateLimit, otpVerifyRateLimit, passwordResetRateLimit
+ * - checkWindowCounter (vehicle: passwordResetRateLimit): first/within/exceeded limit, Redis down
+ * - otpSendRateLimit, otpVerifyRateLimit, passwordResetRateLimit
  * - resetRateLimitKey
  */
 
@@ -37,9 +37,9 @@ describe("Rate Limiting Service", () => {
     }));
 
     vi.resetModules();
-    const { loginRateLimit } = await import("@/lib/rate-limit");
+    const { passwordResetRateLimit } = await import("@/lib/rate-limit");
 
-    const result = await loginRateLimit("user", "testuser", "127.0.0.1");
+    const result = await passwordResetRateLimit("test@example.com");
     expect(result.allowed).toBe(true);
     expect(result.retryAfter).toBe(0);
     expect(result.temporary).toBeUndefined();
@@ -60,9 +60,9 @@ describe("Rate Limiting Service", () => {
     }));
 
     vi.resetModules();
-    const { loginRateLimit } = await import("@/lib/rate-limit");
+    const { passwordResetRateLimit } = await import("@/lib/rate-limit");
 
-    const result = await loginRateLimit("user", "testuser", "127.0.0.1");
+    const result = await passwordResetRateLimit("test@example.com");
     expect(result.allowed).toBe(true);
   });
 
@@ -73,7 +73,7 @@ describe("Rate Limiting Service", () => {
       ensureConnected: vi.fn().mockResolvedValue(undefined),
       default: {
         connect: vi.fn().mockResolvedValue(undefined),
-        incr: vi.fn().mockResolvedValue(6), // max is 5
+        incr: vi.fn().mockResolvedValue(4), // max is 3 (passwordResetRateLimit)
         expire: vi.fn().mockResolvedValue(1),
         ttl: vi.fn().mockResolvedValue(800),
         del: vi.fn().mockResolvedValue(1),
@@ -81,9 +81,9 @@ describe("Rate Limiting Service", () => {
     }));
 
     vi.resetModules();
-    const { loginRateLimit } = await import("@/lib/rate-limit");
+    const { passwordResetRateLimit } = await import("@/lib/rate-limit");
 
-    const result = await loginRateLimit("user", "testuser", "127.0.0.1");
+    const result = await passwordResetRateLimit("test@example.com");
     expect(result.allowed).toBe(false);
     expect(result.retryAfter).toBe(800);
     expect(result.temporary).toBeUndefined();
@@ -104,74 +104,12 @@ describe("Rate Limiting Service", () => {
     }));
 
     vi.resetModules();
-    const { loginRateLimit } = await import("@/lib/rate-limit");
+    const { passwordResetRateLimit } = await import("@/lib/rate-limit");
 
-    const result = await loginRateLimit("user", "testuser", "127.0.0.1");
+    const result = await passwordResetRateLimit("test@example.com");
     expect(result.allowed).toBe(false);
     expect(result.temporary).toBe(true);
     expect(result.retryAfter).toBe(300);
-  });
-
-  // ── loginRateLimit wrapper ───────────────────────────────────────────
-
-  it("creates correct key format for user login", async () => {
-    const incrMock = vi.fn().mockResolvedValue(1);
-    vi.doMock("@/lib/redis", () => ({
-      ensureConnected: vi.fn().mockResolvedValue(undefined),
-      default: {
-        connect: vi.fn().mockResolvedValue(undefined),
-        incr: incrMock,
-        expire: vi.fn().mockResolvedValue(1),
-        ttl: vi.fn().mockResolvedValue(900),
-        del: vi.fn(),
-      },
-    }));
-
-    vi.resetModules();
-    const { loginRateLimit } = await import("@/lib/rate-limit");
-
-    await loginRateLimit("user", "testuser", "10.0.0.1");
-    expect(incrMock).toHaveBeenCalled();
-  });
-
-  it("creates correct key format for admin login", async () => {
-    const incrMock = vi.fn().mockResolvedValue(1);
-    vi.doMock("@/lib/redis", () => ({
-      ensureConnected: vi.fn().mockResolvedValue(undefined),
-      default: {
-        connect: vi.fn().mockResolvedValue(undefined),
-        incr: incrMock,
-        expire: vi.fn().mockResolvedValue(1),
-        ttl: vi.fn().mockResolvedValue(900),
-        del: vi.fn(),
-      },
-    }));
-
-    vi.resetModules();
-    const { loginRateLimit } = await import("@/lib/rate-limit");
-
-    await loginRateLimit("admin", "admin1", "10.0.0.1");
-    expect(incrMock).toHaveBeenCalled();
-  });
-
-  it("handles missing IP address", async () => {
-    const incrMock = vi.fn().mockResolvedValue(1);
-    vi.doMock("@/lib/redis", () => ({
-      ensureConnected: vi.fn().mockResolvedValue(undefined),
-      default: {
-        connect: vi.fn().mockResolvedValue(undefined),
-        incr: incrMock,
-        expire: vi.fn().mockResolvedValue(1),
-        ttl: vi.fn().mockResolvedValue(900),
-        del: vi.fn(),
-      },
-    }));
-
-    vi.resetModules();
-    const { loginRateLimit } = await import("@/lib/rate-limit");
-
-    await loginRateLimit("user", "testuser", undefined);
-    expect(incrMock).toHaveBeenCalled();
   });
 
   // ── otpSendRateLimit wrapper ─────────────────────────────────────────
