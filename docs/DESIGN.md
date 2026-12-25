@@ -482,10 +482,26 @@ Each is either a fix for broken/missing legacy behaviour (the replica goal's "un
 
 Legacy `admin_inventory.html` toasts: the desktop base is bottom-**RIGHT** via the global `#toastContainer` rule (`legacy-fresh-picks/static/css/dark-theme.css:443-451` ≡ vendored `public/css/dark-theme.css:413-421`); the bottom-**left** 1rem rule is the ≤768 px mobile span only. The earlier S13/toast-table text conflated the mobile-span rule with the desktop base — corrected in S13 and the toast table above. The Next port reproduces both: the global base rule + a `.inv-root :global(#toastContainer)` compound override at 768 px (`src/app/admin/inventory/inventory.module.css`).
 
+### D-11 `cart-unconfirmed-badge` — structural deviation, not restored (coordinator ruling 2026-12-25)
+
+Resolves the D-11 unconfirmed-badge clause (audit criterion :70) via a recorded deviation rather than restoration.
+
+**Legacy trigger context:** `<span class="badge cart-unconfirmed-badge">⚠ Not yet confirmed</span>` is static markup in the STATE 3 invoice-preview card header (`#invoicePreviewState`, `cart.html:716-723`, beside the "Invoice Preview" title); CSS at `cart.html:221-225` (`--bg-elevated` background, `--warning` text, `--border-color` border). No JS toggles it — it shows whenever the preview state is visible. State 3 is reached from State 2's "Review Order" button (`goToState(3)`, `cart.html:695-699`, disabled until a slot is selected; `renderInvoicePreview()` at :1087/:1328); "Confirm Payment" fires `/api/checkout` → State 5 receipt (:1483). The badge marks the pre-payment invoice-preview screen.
+
+**Why not restored — the Next cart flow genuinely lacks that screen:**
+
+- `CheckoutFlow.tsx` implements 4 states (`slot → payment → verifying → confirmed`); "Proceed to Checkout" goes straight to the Razorpay order — there is no invoice-preview/review screen.
+- A review step existed in the original checkout feature (`f8bd3c5`) but was deliberately removed as unreachable dead code in `909e70b` ("Fix(ui): remove unreachable review step from CheckoutFlow") — an ancestor of the replica base `bf2a892` (pre-replica); nothing ever transitioned to it.
+- `CartPageClient.tsx:42-61` keeps `"review"` in the step type and the `3 · Review` pill label purely for legacy step-bar DOM parity (`cart.html:495-503` + `updateStepIndicator`); :48 documents that `"review"` is never set by the flow.
+- The checkout API has no draft/unconfirmed-order concept (`src/app/api/checkout`: Razorpay order creation is transient; grep for unconfirmed/draft/preview/invoice — zero matches).
+- The legacy badge never appeared on the cart-details screen (State 2), so relocating it there would invent a position legacy never used.
+
+Restoring the badge would require fabricating a host state (violating exact-DOM-position parity) or reverting a deliberate pre-replica removal (out of scope) — hence the do-not-fabricate ruling. S10 :258 "Step 3 — Review Your Order" describes the legacy target; the Next port intentionally omits that screen. Related follow-up (not fixed): the `CheckoutFlow.tsx:6` header comment still lists "2. Review Your Order" — stale since `909e70b`.
+
 ### Where per-batch deviations are recorded
 
 - **B7 admin inventory (9):** `AdminInventoryClient.tsx` header comment — Next PATCH keys (`stock_g`/`price_per_1000g`/`validity_days`; legacy's `price`/`validity` keys would be silently ignored); promo "Trigger" field omitted (`min_trigger_amt` absent from the Next FreeItem schema); quick-nav admin-name span omitted (no name in SessionPayload); toast success-icon check normalized from the dead uppercase `'SUCCESS'` comparison; sidebar single active state (legacy double-active visual bug); `/product_images/` for both item types; state-driven stock bar; per-keystroke onChange + 800 ms debounce; forward links kept (OQ-2).
-- **B6 cart/checkout:** `CHANGELOG.md` entries — "Your Cart" heading kept (E2E), min-order gate skipped (E2E), −/+ steppers kept, free rows show "{qty}g", toast triggers unwired, V1001.jpeg fallback kept; checkout — vertical slot layout/times/"Select Delivery Slot" header not adopted (E2E), dead green `.slot-card--selected` variant dropped.
+- **B6 cart/checkout:** `CHANGELOG.md` entries — "Your Cart" heading kept (E2E), min-order gate skipped (E2E), −/+ steppers kept, free rows show "{qty}g", toast triggers unwired, V1001.jpeg fallback kept, `cart-unconfirmed-badge` not restored — host state absent (structural deviation recorded above); checkout — vertical slot layout/times/"Select Delivery Slot" header not adopted (E2E), dead green `.slot-card--selected` variant dropped.
 - **B4 dashboard:** logout redirect `/login/user`, exactly one role=button logout control (E2E strict-mode), additive spinner + error alert, badge inline colour dropped, "End your current admin session." kept verbatim (legacy copy bug — OQ-2).
 - **B3 reset/security:** reset confirm via `/api/auth/reset/confirm` (the only route accepting the legacy body; dual-path drift = out-of-scope API finding), generalized Flask catch copy, security send/resend status copy, unreachable `otp_error` branch, static role badge, logout redirect `/login/user`.
 - **OQ-2 forward links:** kept in every quick-nav/dashboard surface (user ruling, plan review 2026-12-25).
