@@ -62,6 +62,8 @@ export async function sendEmailViaResend(
     if (options.text) sendOpts.text = options.text;
     if (options.cc) sendOpts.cc = Array.isArray(options.cc) ? options.cc : [options.cc];
     if (options.bcc) sendOpts.bcc = Array.isArray(options.bcc) ? options.bcc : [options.bcc];
+    // Resend accepts { content: Buffer, filename } attachment shapes.
+    if (options.attachments) sendOpts.attachments = options.attachments;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const result = await (client.emails.send as any)(sendOpts);

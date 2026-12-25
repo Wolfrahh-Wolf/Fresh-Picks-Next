@@ -30,6 +30,11 @@ export async function sendEmailViaStub(
     subject: options.subject,
     html: options.html?.slice(0, 200),
     text: options.text?.slice(0, 200),
+    // Log attachment metadata only (names + byte sizes), never the payload.
+    attachments: options.attachments?.map((a) => ({
+      filename: a.filename,
+      bytes: a.content.length,
+    })),
   });
 
   return {

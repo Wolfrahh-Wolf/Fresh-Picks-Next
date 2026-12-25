@@ -81,7 +81,7 @@ Milestone: payment (stub) completes → order created, stock decremented; full p
 
 **M9 — Orders + Cancel + Receipts** · `feat/orders`
 Scope: orders page (S8) + `GET /api/orders` (user's orders, newest first); cancel-order OTP flow (`POST /api/orders/[id]/cancel/send-otp` + `verify` → status `Cancelled`, **stock restored exactly once from `order_items.qty_g` (N25)**); receipts: `GET /api/orders/[id]/receipt` (pdfkit 0.21.0 + DejaVu fonts from `public/fonts`, ADR-0002; **ownership: owner OR admin — N1 IDOR fix, F3 normalized gate**); `POST /api/orders/[id]/receipt/email` (mailer + PDF attachment — **F4 fix**: legacy NameError impossible in new code).
-Files: `src/app/orders/page.tsx`, `src/app/api/orders/**`, `src/lib/orders/{cancel-service,receipt}.ts`, tests.
+Files: `src/app/orders/page.tsx`, `src/app/api/orders/**`, `src/server/{orders,receipt}.ts`, tests.
 AC: user sees only own orders (foreign id → 404, no enumeration); cancel: stock delta in DB = exact `qty_g` restored, double cancel → idempotent, no double restore (**N25**); receipt PDF: owner 200 valid PDF bytes, foreign user 404, admin 200 (**N1**); receipt email delivered with attachment (stub capture, **F4**); unit + integration green.
 Milestone: **full shop usable** — register → browse → cart → pay (stub) → history → cancel → receipt (PDF + email).
 

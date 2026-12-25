@@ -79,6 +79,8 @@ export async function sendEmailViaSmtp(
     if (options.text) mailOptions.text = options.text;
     if (options.cc) mailOptions.cc = options.cc;
     if (options.bcc) mailOptions.bcc = options.bcc;
+    // Nodemailer accepts { filename, content: Buffer } attachment shapes.
+    if (options.attachments) mailOptions.attachments = options.attachments;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const info = await (transport.sendMail as (opts: any) => Promise<{ messageId: string }>) (mailOptions);
