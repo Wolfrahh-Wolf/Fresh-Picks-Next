@@ -1,6 +1,7 @@
 /* Cart page styles — ported 1:1 from legacy-fresh-picks/templates/cart.html
    per-template <style> block (progress family :7-45, step bar :48-87, toast
-   system :88-136, item rows :137-168, summary :169-190, empty state :431-432,
+   system :88-136, item rows :137-168, summary :169-190, review card family
+   :210-268 (cart-review-step-revival), empty state :431-432,
    responsive :439-464) plus the orphaned src/css/dark-theme.css cart hooks
    (:22-41 — cross-referenced against src/ usage; deleted in B6 per D-21).
    Structural classes (.profile-field*, .btn*, .badge*, .card*, Bootstrap
@@ -428,9 +429,94 @@
     border-width: 2px !important;
     box-shadow: 0 0 0 1px var(--accent);
 }
+
+/* ── Review card family (cart.html:210-268 — cart-review-step-revival B2).
+   Verbatim port scoped .cart-root :global(...) per ADR-0007 + module-header
+   pattern. All review surfaces are static — no @keyframes/animation/
+   transition (AC-10). --radius verified present (globals.css:20). ── */
+.cart-root :global(.cart-shop-block) {
+    background: var(--bg-elevated);
+    border-radius: var(--radius);
+    padding: 1rem 1.25rem;
+    margin-bottom: 1.25rem;
+    border-left: 3px solid var(--accent);
+    color: var(--text-primary);
+}
+.cart-root :global(.cart-shop-block .text-bright) {
+    color: var(--accent) !important;
+}
+.cart-root :global(.cart-shop-block .fw-bold) {
+    color: var(--accent) !important;
+}
+.cart-root :global(.cart-shop-block .text-muted) {
+    color: var(--text-muted) !important;
+}
+.cart-root :global(.cart-unconfirmed-badge) {
+    background: var(--bg-elevated) !important;
+    color: var(--warning) !important;
+    border: 1px solid var(--border-color);
+}
+.cart-root :global(.cart-section-label) {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 0.75rem;
+}
+.cart-root :global(.cart-table-header) {
+    display: flex;
+    justify-content: space-between;
+    padding: 0.4rem 0;
+    border-bottom: 2px solid var(--border-color);
+    font-size: 0.72rem;
+    color: var(--text-primary);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.cart-root :global(.cart-table-header span) {
+    color: var(--text-muted) !important;
+    font-weight: 600;
+}
+.cart-root :global(.cart-freebie-preview-box) {
+    /* rgba(40,167,69,0.07)/0.4 are legacy-only literals — D-12. */
+    background: rgba(40, 167, 69, 0.07);
+    border: 1px dashed rgba(40, 167, 69, 0.4);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    margin-bottom: 1rem;
+    font-size: 0.82rem;
+}
+.cart-root :global(.cart-total-row) {
+    font-size: 0.9rem;
+    margin-bottom: 0.4rem;
+}
+.cart-root :global(.cart-grand-row) {
+    display: flex;
+    justify-content: space-between;
+    font-size: 1.1rem;
+    font-weight: 700;
+    padding-top: 0.5rem;
+    border-top: 2px solid var(--border-color);
+    color: var(--text-primary);
+}
+.cart-root :global(.cart-confirm-btn) {
+    background: var(--success) !important;
+    border-color: var(--success) !important;
+    /* Legacy var(--bg-main) has no Next token equivalent — var(--bg-primary)
+       per the mapping precedent (cart-review-step-revival B2). */
+    color: var(--bg-primary) !important;
+    font-weight: 600;
+}
+/* Static hover (legacy :268) — filter + box-shadow only, NO transition
+   (AC-10). rgba(40,167,69,0.3) is a legacy-only literal — D-12. */
+.cart-root :global(.cart-confirm-btn:hover) {
+    filter: brightness(0.88);
+    box-shadow: 0 4px 12px rgba(40, 167, 69, 0.3);
+}
+
 .cart-root :global(.checkout-step) {
     /* Orphan :105-107. Literal class kept — E2E couples to .checkout-step
-       (checkout.spec:123 counts the 4 circles). */
+       (checkout.spec:123 counts the 5 circles). */
     transition: all 0.2s ease;
 }
 .cart-root :global(.checkout-spinner) {
@@ -438,7 +524,7 @@
        (D-5). Pre-B6 the orphan was never imported, so the spinner was
        invisible. `spin` references the LOCAL @keyframes copy below (F-4 —
        the globals.css:364-368 definition is never aliased into module
-       scope; D-14). */
+       scope; D-15). */
     border: 3px solid var(--bg-elevated);
     border-top: 3px solid var(--accent);
     border-radius: 50%;
@@ -446,7 +532,7 @@
 }
 
 /* Local copy of globals.css:364-368 (F-4) — module scope never aliases
-   the unscoped global definition; D-14. */
+   the unscoped global definition; D-15. */
 @keyframes spin {
   to {
     transform: rotate(360deg);
