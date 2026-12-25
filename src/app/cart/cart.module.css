@@ -148,8 +148,8 @@
    the legacy summary min-order bar is intentionally NOT ported (E2E clicks
    Proceed immediately). Orphan .cart-progress .progress-bar transition was
    0.3s; legacy fill rule (:18) is newer → 0.4s kept (recorded). Pulse
-   references the GLOBAL fp-pulse-green keyframes (globals.css:418-428, D-14)
-   by name — no local copy (module-local keyframes churn avoided). */
+   references the LOCAL fp-pulse-green @keyframes copy below (F-4 — the
+   globals.css:418-428 definition is never aliased into module scope; D-14). */
 .cart-root :global(.cart-progress-track) {
     height: 8px;
     background: var(--bg-elevated);
@@ -195,6 +195,20 @@
 }
 .cart-root :global(.cart-progress-pulse) {
     animation: fp-pulse-green 1.4s ease-in-out infinite;
+}
+
+/* Local copy of globals.css:418-428 (F-4) — module scope never aliases
+   the unscoped global definition; D-14. */
+@keyframes fp-pulse-green {
+  0%,
+  100% {
+    opacity: 1;
+    text-shadow: none;
+  }
+  50% {
+    opacity: 0.7;
+    text-shadow: 0 0 8px rgba(52, 208, 88, 0.7);
+  }
 }
 
 /* ── Item rows (cart.html:137-168 + orphan :22-28) ──
@@ -422,13 +436,23 @@
 .cart-root :global(.checkout-spinner) {
     /* Orphan :110-117 — border + animation here; the size stays inline 48px
        (D-5). Pre-B6 the orphan was never imported, so the spinner was
-       invisible. `spin` resolves to the GLOBAL @keyframes (globals.css:
-       364-368, D-15 — no local duplicate). */
+       invisible. `spin` references the LOCAL @keyframes copy below (F-4 —
+       the globals.css:364-368 definition is never aliased into module
+       scope; D-14). */
     border: 3px solid var(--bg-elevated);
     border-top: 3px solid var(--accent);
     border-radius: 50%;
     animation: spin 1s linear infinite;
 }
+
+/* Local copy of globals.css:364-368 (F-4) — module scope never aliases
+   the unscoped global definition; D-14. */
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 .cart-root :global(.order-confirmed .card) {
     /* Orphan :125-128 — border-width !important beats the inline 1px border
        shorthand (CheckoutFlow :204). rgba(40,167,69,0.15) is a legacy-only

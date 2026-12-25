@@ -4,10 +4,12 @@
  * Source: legacy-fresh-picks/templates/admin_inventory.html <style> block
  * (L13–453), ported verbatim with these adaptations (ADR-0007):
  *
- * - D-15: `fadeIn` / `pulse` / `slideInRight` reference the GLOBAL
- *   @keyframes (globals.css:369/380/391, mirrored in vendored
- *   public/css/dark-theme.css) by bare name — no local redefinition
- *   (precedent: cart.module.css:430 `spin`).
+ * - D-15/F-4: `fadeIn` / `pulse` / `slideInRight` reference LOCAL
+ *   @keyframes copies declared beside their consumers (bodies verbatim
+ *   from globals.css:369/380/391) — Turbopack scopes animation names in
+ *   *.module.css and never aliases the unscoped global definitions
+ *   (globals.css + vendored public/css/dark-theme.css stay canonical for
+ *   global consumers). Precedent: page.module.css lp-float/lp-bounce.
  * - D-12: legacy hex colors tokenized (#fff → var(--text-bright),
  *   #5bb8ff → var(--accent-light)); legacy-only rgba literals kept
  *   verbatim with comments.
@@ -241,7 +243,7 @@
     overflow: hidden;
     transition: box-shadow var(--transition), transform var(--transition),
                 border-color var(--transition);
-    animation: fadeIn 0.35s ease; /* GLOBAL keyframes (globals.css:369) — D-15 */
+    animation: fadeIn 0.35s ease; /* LOCAL keyframes copy below (F-4) — globals.css:369 unscoped, D-15 */
     height: 100%;
     display: flex;
     flex-direction: column;
@@ -255,6 +257,19 @@
 .inv-root .inv-card-wrap {
     position: relative;
     height: 100%;
+}
+
+/* Local copy of globals.css:369 (F-4) — module scope never aliases
+   the unscoped global definition; D-15. */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 /* ── Card image (legacy :215–240) ── */
@@ -463,9 +478,22 @@
     height: 6px;
     border-radius: 50%;
     background: var(--accent);
-    animation: pulse 0.8s infinite alternate; /* GLOBAL keyframes (globals.css:380) — D-15 */
+    animation: pulse 0.8s infinite alternate; /* LOCAL keyframes copy below (F-4) — globals.css:380 unscoped, D-15 */
     margin-left: 0.3rem;
     vertical-align: middle;
+}
+
+/* Local copy of globals.css:380 (F-4) — module scope never aliases
+   the unscoped global definition; D-15. */
+@keyframes pulse {
+  from {
+    opacity: 0.3;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.1);
+  }
 }
 
 /* ── Toast notifications (legacy :410–426) ── */
@@ -482,7 +510,7 @@
     box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
     font-size: 0.84rem;
     color: var(--text-primary);
-    animation: slideInRight 0.25s ease; /* GLOBAL keyframes (globals.css:391) — D-15 */
+    animation: slideInRight 0.25s ease; /* LOCAL keyframes copy below (F-4) — globals.css:391 unscoped, D-15 */
     min-width: 220px;
 }
 .inv-root .fp-toast.success {
@@ -497,6 +525,19 @@
 .inv-root .fp-toast.fading {
     opacity: 0;
     transition: opacity 0.3s;
+}
+
+/* Local copy of globals.css:391 (F-4) — module scope never aliases
+   the unscoped global definition; D-15. */
+@keyframes slideInRight {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 /* ── Admin quick-nav strip (legacy inline styles :466–494 → classes) ── */
