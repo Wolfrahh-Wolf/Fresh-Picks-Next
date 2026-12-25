@@ -437,7 +437,7 @@
     box-shadow: 0 4px 12px rgba(40, 167, 69, 0.15);
 }
 
-/* ── Responsive (cart.html:439-464) — rcpt-*/success-icon/.d-flex button
+/* ── Responsive (cart.html:439-464) — rcpt-*, success-icon, .d-flex button
    rules dropped (dead surfaces); scoped under .cart-root. */
 @media (max-width: 1024px) {
     .cart-root :global(.cart-summary-sticky) {
