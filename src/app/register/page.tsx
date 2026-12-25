@@ -15,22 +15,20 @@ import styles from "./register.module.css";
  * 1. Verify endpoint is /api/auth/verify-otp with {otp, role:"user"} — the
  *    legacy /api/auth/register/verify route does not exist in Next (the
  *    route derives the register purpose from the flow cookie).
- * 2. Verify success redirects to the dashboard (legacy → /login/user, and the
- *    legacy copy said "Redirecting to login..."); recorded 2026-12-25.
- * 3. The legacy restart_required branch (register.html L504-514) cannot be
+ * 2. The legacy restart_required branch (register.html L504-514) cannot be
  *    replicated — Next verify-otp has no such flag.
- * 4. Resend response is message-only (no user_email), so the legacy
+ * 3. Resend response is message-only (no user_email), so the legacy
  *    "OTP resent to <email>." template is not replicable; data.message is
  *    shown instead.
- * 5. 6-digit OTP (legacy 4-digit): modal label, placeholder and maxlength
+ * 4. 6-digit OTP (legacy 4-digit): modal label, placeholder and maxlength
  *    adapted 4 → 6.
- * 6. Client-side validatePassword/validateEmail gates removed: legacy had no
+ * 5. Client-side validatePassword/validateEmail gates removed: legacy had no
  *    complexity check on the client (register.html L432 — the server enforces
  *    it) and only tested "@" + "." (L415); the restored strength bar gives
  *    the same guidance.
- * 7. Legacy sanitizeAddress comma-stripping (L367-380) NOT replicated — out
+ * 6. Legacy sanitizeAddress comma-stripping (L367-380) NOT replicated — out
  *    of B3 scope, recorded as follow-up.
- * 8. autoComplete="new-password" kept on the password fields (invisible
+ * 7. autoComplete="new-password" kept on the password fields (invisible
  *    Next addition, password-manager friendly; legacy had none).
  *
  * ADR-0007: card/wrapper styles in auth.module.css + register.module.css; no
@@ -259,7 +257,7 @@ export default function RegisterPage() {
 
       if (data.status !== "SUCCESS") {
         // Legacy restart_required branch (L504-514) not replicable —
-        // deviation 3.
+        // deviation 2.
         setOtpAlertBox({
           icon: "bi-x-circle",
           message: data.message || "OTP verification failed.",
@@ -270,16 +268,16 @@ export default function RegisterPage() {
         return;
       }
 
-      // Deviation 2: dashboard redirect + "dashboard" copy (legacy said
-      // "login" and sent the user to /login/user).
+      // Legacy parity (register.html:525-534, F-3): "Verified! Redirecting
+      // to login..." copy, then /login/user after 1800 ms.
       setOtpAlertBox({
         icon: "bi-check-circle",
-        message: "Verified! Redirecting to dashboard...",
+        message: "Verified! Redirecting to login...",
         type: "success",
       });
       isVerified = true;
 
-      setTimeout(() => router.replace(data.redirect), 1800);
+      setTimeout(() => router.replace("/login/user"), 1800);
     } catch {
       setOtpAlertBox({
         icon: "bi-exclamation-triangle",
@@ -292,7 +290,7 @@ export default function RegisterPage() {
   };
 
   // ── Resend (legacy resendRegisterOtp L546-572; "{}" body required by the
-  // Next route; message-only response per deviation 4) ──
+  // Next route; message-only response per deviation 3) ──
   const handleResendOtp = async () => {
     setResending(true);
 
@@ -638,7 +636,7 @@ export default function RegisterPage() {
                 )}
 
                 {/* OTP input (6-digit adaptation of the legacy 4-digit
-                    field — deviation 5; otp-field kept as the legacy hook) */}
+                    field — deviation 4; otp-field kept as the legacy hook) */}
                 <label htmlFor="otpInput" className="form-label">
                   <i className="bi bi-key me-1"></i>Enter the 6-Digit OTP
                 </label>
