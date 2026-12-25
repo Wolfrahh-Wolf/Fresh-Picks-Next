@@ -13,6 +13,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **OTP id allocation module** — `src/lib/ids`: numeric-aware max-scan over the text `user_id` column (FR-036), username/email family guard, in-transaction allocation, PK-scoped conflict retry (acts only on `users_pkey` violations) (2026-12-21)
 - **OTP flow test hardening** — cookie-attribute pins (HttpOnly/Path/SameSite on issue and clear) and SUBSTRING lookup SQL-shape pin (2026-12-21)
 - **Boot-time env validation** — environment validation wired to the Next.js boot hook (`src/instrumentation.ts`); production fails fast naming the missing variable, dev/test warns and continues (2026-12-24)
+- **M9 Orders, Cancellation & Receipts** — user orders list API (`GET /api/orders`, owner-only, newest-first, soft-deleted excluded); OTP-based order cancellation (send-OTP + verify endpoints, `fp_flow` cookie scoped `Path=/api/orders`, transactional stock restore inside one `pool.begin`, exactly-once Order-Placed guard; SSE deferred to M13); PDF receipt library (pdfkit + DejaVu fonts, legacy-faithful layout) with download (`GET /api/orders/[order_id]/receipt`, owner-or-admin) and email (`POST .../receipt/email`, user-role-only; mailer `attachments` extension; mailer failure → 502, never silent success); My Orders page per DESIGN S11/U4 (status badges, 3-step delivery tracker with delivered pulse, items-invoice modal, cancel-OTP modal with fee notice, receipt actions, legacy-mirrored empty state) (2026-12-25)
 
 ### Changed
 
