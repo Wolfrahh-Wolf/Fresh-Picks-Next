@@ -278,8 +278,8 @@ Five-state wizard; `pageTitle` and step indicator (`[1, 2, 3, 5]`) update per st
 
 ### S13 — `/admin/inventory` (admin, `admin_inventory.html`)
 
-- **Layout:** inventory tables (products + free items) with editable stock/price cells and save actions; toast container `#toastContainer` (fixed bottom-**left** 1rem, span-based toasts — the only page with bottom-left toasts).
-- **States:** loading — table spinner; empty — bare empty table where legacy has none; error — toast with API message (400 validation, 409); success — saved row updated; permission-denied — 401 → `/login/admin`, user → 403.
+- **Layout:** legacy shop-style two-column layout restored in B7 — sidebar category filter + pill search, quick-nav strip, collapsible category sections (inline tag SVG), stock bars (veg /100000, promo /20000, <5000 g low-stock), editable stock/price/validity cells with 800 ms debounce, validity quick-selects (3/5/7 d), "+5 Kg" refill with accent flash, `saving-dot`; toast container `#toastContainer` — desktop base bottom-**right** via the global rule, bottom-**left** 1rem only at the ≤768 px mobile span (B7 resolution — see Parity rulings; the earlier "bottom-left" text misread the mobile-span rule as the base).
+- **States:** loading — SSR replaces the legacy client fetch + loading spinner (B7 deviation, recorded in the component header); empty — bare empty state where legacy has none; error — `fp-toast` with API message (400 validation, 409; verbatim toasts `{id} saved ✓` / `Error: {msg}` / `Save failed - check server`); success — saved row updated; permission-denied — 401 → `/login/admin`, user → 403.
 
 ### S14 — `/admin/orders` (admin, `admin_orders.html`)
 
@@ -391,11 +391,20 @@ Source of truth for pixels: `legacy-fresh-picks/static/css/dark-theme.css` (the 
   |---|---|---|---|
   | `cart.html` | `#toastContainer` (`aria-live="polite"`) | fixed, 1.5rem/1.5rem, z-9999 | `showToast(message, type="info", duration=4000)` |
   | `shop.html` | `#cartToast` | bottom-right | `showToast(message, isSuccess)`, 2.8 s |
-  | `admin_inventory.html` | `#toastContainer` | fixed bottom-**left** 1rem | span-based toasts |
+  | `admin_inventory.html` | `#toastContainer` | bottom-**right** desktop base (dark-theme.css global rule); bottom-**left** 1rem at ≤768 px mobile span only (B7 correction — earlier text conflated the mobile-span rule with the base) | span-based toasts |
   | `admin_dash.html` | `#order-toast-wrap` | bottom-right | `.order-toast` min-width 280px, 4px accent left border, 6 s auto-remove |
 - **Custom progress bars:** cart's `.cart-progress-track` / `.cart-progress-fill` (`role="progressbar"`, 0.78rem label, pulse) — distinct from shop's Bootstrap `progress`.
 - `.tracker-step` (user orders tracker, done-state accent connectors, Delivered green glow + `fp-pulse-green`).
-- Keyframes: `spin`, `fadeIn`, `pulse`, `slideInRight`, `fp-pulse-green`.
+- **Class families restored during UI-replica B0–B8** (all in CSS modules per ADR-0007; E2E-coupled ones render with literal DOM names):
+  - `lp-*` — landing `/` hero/portals/feature cards/engineering cards + accent-green/orange/purple variants (`src/app/page.module.css`, B1).
+  - `presentation-*` — `/presentation` hero/sections/pres-grid/unified cards (`presentation.module.css`, B2; rules of sanctioned-dropped sections ported inert per OQ-5/S2).
+  - `auth-*` — shared login/register shell (`auth.module.css` + per-page `login.module.css` 440 px / `register.module.css` 520 px cards, B3).
+  - `strength-*` + 4-segment `sb1`–`sb4` bars — reset-password + security pages (B3).
+  - `stat-card-*` / `security-card` / `.dashboard-root`-scoped rules — dashboard (B4, `dashboard.module.css`).
+  - `pf-*` — profile inline editing (`pf-edit-btn`/`pf-inline-edit`/`pf-save-btn`/`pf-cancel-btn`/`pf-save-status`; legacy `row-*`/`inp-*` ids kept as DOM hooks; `profile.module.css`, B5).
+  - Cart/checkout — `cart-*` (header/step bar/`step-pill`/`step-line`/toast/progress/item-row/summary/freebie/empty) + `slot-card*`/`checkout-spinner`/`.checkout-step`/order-confirmed (`cart.module.css`, B6).
+  - `inv-*` family — admin inventory (`inv-layout`/`inv-sidebar`/`inv-cat-*`/`inv-card*`/`stock-bar-*`/`field-*`/`validity-*`/`btn-refill`/`saving-dot`/`fp-toast`/`promo-badge`/`inv-quick-*`; `inventory.module.css`, B7; dead legacy `.inv-cat-badge`/`.inv-item-meta`/`.inv-sidebar-cats` skipped).
+- Keyframes: legacy global — `spin`, `fadeIn`, `pulse`, `slideInRight`, `fp-pulse-green` (single definitions in `src/app/globals.css`; CSS modules reference them by name per D-15); legacy page-scoped — `lp-float`, `lp-bounce` (`page.module.css`, B1) and `float` (module-scoped, `presentation.module.css`, B2). Non-legacy additions (orders feature, pre-replica): `deliveredPulse`, `pulseDot`.
 - **Icons:** bootstrap-icons 1.11.3 (served locally, no CDN) + emoji glyphs used in copy (🎁 🛒 🛵 ✅ ❌ 📦 🔑 🛡️ 💰 📊 👥 👋 🔍 🥦).
 - **Receipts:** new app uses server-side PDF (pdfkit + DejaVu, ADR-0002) returned as `application/pdf` attachment `filename="{order_id}_{user_id}.pdf"`; the legacy user-side html2pdf.js 0.10.1 (CDN) client path does **not** carry over (OQ-8). The legacy admin receipt (`FPDF2`) is likewise replaced by the same server mechanism.
 
@@ -454,6 +463,32 @@ What the legacy UI actually does (verified in the templates) — ported verbatim
 **Documented, not required (not among the approved four):**
 
 - Emoji-only status art (🛒/🛵/✅/❌) is always paired with a text label in `STATUS_META`, but standalone emoji icons (🎁, 🔑, 🛡️) carry no `aria-label`/alt.
+
+## Parity rulings and recorded deviations (UI-replica B0–B8)
+
+Recorded at B8 close (2026-12-25). Rulings come from the plan review (`.agents/tasks/ui-legacy-replica-audit.md`); per-batch details live in component/module header comments and `CHANGELOG.md` `### Fixed` entries.
+
+### Additive/behavioural deviations — KEEP (plan-review OQ-9)
+
+Each is either a fix for broken/missing legacy behaviour (the replica goal's "unless something is broken" clause) or invisible across the six parity dimensions (a11y):
+
+1. **Logout redirect → `/login/user`** (dashboard Sign Out, security success, Navbar/logout-route interception) — legacy logged out to `/`; the Next app redirects to the role login page instead.
+2. **Dashboard loading spinner + error alert** — legacy dashboard had no fetch-state surface; the spinner colour now actually applies (the old `text-primary` class used to beat the inline colour).
+3. **Security-page logout card** — additive "Session" card on `/settings/security` (no legacy counterpart; self-labeled OQ-9 in `security/page.tsx`).
+4. **Navbar additive `bi-gear` Settings link** — one nav icon beyond the legacy set (`Navbar.tsx`).
+5. **A11y skip-link + `prefers-reduced-motion` block** — the approved OQ-6 fixes (2026-12-06, recorded in Accessibility requirements above); visually invisible.
+
+### Toast position — B7 resolution (supersedes the earlier "bottom-left" spec text)
+
+Legacy `admin_inventory.html` toasts: the desktop base is bottom-**RIGHT** via the global `#toastContainer` rule (`legacy-fresh-picks/static/css/dark-theme.css:443-451` ≡ vendored `public/css/dark-theme.css:413-421`); the bottom-**left** 1rem rule is the ≤768 px mobile span only. The earlier S13/toast-table text conflated the mobile-span rule with the desktop base — corrected in S13 and the toast table above. The Next port reproduces both: the global base rule + a `.inv-root :global(#toastContainer)` compound override at 768 px (`src/app/admin/inventory/inventory.module.css`).
+
+### Where per-batch deviations are recorded
+
+- **B7 admin inventory (9):** `AdminInventoryClient.tsx` header comment — Next PATCH keys (`stock_g`/`price_per_1000g`/`validity_days`; legacy's `price`/`validity` keys would be silently ignored); promo "Trigger" field omitted (`min_trigger_amt` absent from the Next FreeItem schema); quick-nav admin-name span omitted (no name in SessionPayload); toast success-icon check normalized from the dead uppercase `'SUCCESS'` comparison; sidebar single active state (legacy double-active visual bug); `/product_images/` for both item types; state-driven stock bar; per-keystroke onChange + 800 ms debounce; forward links kept (OQ-2).
+- **B6 cart/checkout:** `CHANGELOG.md` entries — "Your Cart" heading kept (E2E), min-order gate skipped (E2E), −/+ steppers kept, free rows show "{qty}g", toast triggers unwired, V1001.jpeg fallback kept; checkout — vertical slot layout/times/"Select Delivery Slot" header not adopted (E2E), dead green `.slot-card--selected` variant dropped.
+- **B4 dashboard:** logout redirect `/login/user`, exactly one role=button logout control (E2E strict-mode), additive spinner + error alert, badge inline colour dropped, "End your current admin session." kept verbatim (legacy copy bug — OQ-2).
+- **B3 reset/security:** reset confirm via `/api/auth/reset/confirm` (the only route accepting the legacy body; dual-path drift = out-of-scope API finding), generalized Flask catch copy, security send/resend status copy, unreachable `otp_error` branch, static role badge, logout redirect `/login/user`.
+- **OQ-2 forward links:** kept in every quick-nav/dashboard surface (user ruling, plan review 2026-12-25).
 
 ## Open questions
 
