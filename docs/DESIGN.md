@@ -267,7 +267,7 @@ Five-state wizard; `pageTitle` and step indicator (`[1, 2, 3, 5]`) update per st
 
 - **Layout:** header "📦 My Orders"; order cards with status badge from `STATUS_META` — "Order Placed" 🛒 (blue `#9cdcfe` on `rgba(0,122,204,0.15)`), "Out for Delivery" 🛵 (`#ffc107` on `rgba(255,193,7,0.15)`), "Delivered" ✅ (`#28a745` on `rgba(40,167,69,0.15)`), "Cancelled" ❌ (red); **3-step tracker** (`.tracker-step` dots + connectors; done steps accent; Delivered adds a green glow + radiating pulse with injected `bi-check-lg`); invoice table (`.fp-invoice-table`).
 - **Actions:** View items (`userItemsModal`), **Receipt** (server PDF download — ADR-0002), **Email receipt** (user role only, `POST /api/orders/{id}/receipt/email`), **Cancel Order** (`userOtpModal`, U4 copy: ₹50 fee, 2-3 working days).
-- **States:** loading — spinner during `GET /api/orders` (owner-only); **empty — legacy has no zero-orders empty state (the list simply renders nothing); recorded as-is**; error — alert with API message; items-modal empty — "No items found."; success — updated status badge/tracker after cancel/refresh; permission-denied — 401 → login; foreign order id → 403/404.
+- **States:** loading — spinner during `GET /api/orders` (owner-only); **empty — 📦 + "You haven't placed any orders yet." + "Browse products →" (`/shop`)** (legacy user_orders.html L764-771); error — alert with API message; items-modal empty — "No items found."; success — updated status badge/tracker after cancel/refresh; permission-denied — 401 → login; foreign order id → 403/404.
 - **`payment.failed` outcome (OQ-1):** a failed payment shows the order as **Cancelled** here while the user's cart remains intact (U3.6).
 
 ### S12 — `/admin/dashboard` (admin, `admin_dash.html`)
