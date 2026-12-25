@@ -1,0 +1,39 @@
+/* Auth family shared styles — ported 1:1 from the common {%- block extra_head %}
+   rules in legacy-fresh-picks/templates/login.html:8-38 and register.html:7-32
+   (ADR-0007 layer 4: per-family shared module). Per-page card max-width and the
+   responsive variants live in the colocated login.module.css / register.module.css
+   because the two legacy templates' breakpoints differ. */
+
+.auth-wrapper {
+    min-height: calc(100vh - 140px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2rem 1rem;
+}
+
+.auth-card {
+    width: 100%;
+}
+
+/* dark-theme.css sets .card-body padding to 1.5rem; legacy auth cards use 2rem
+   (login.html:21-23, register.html:18-20). :global() keeps the Bootstrap class
+   literal in the DOM (ADR-0007 convention). */
+.auth-card :global(.card-body) {
+    padding: 2rem;
+}
+
+.auth-header {
+    text-align: center;
+    margin-bottom: 1.75rem;
+}
+
+.auth-header h2 {
+    font-size: 1.5rem;
+    margin-bottom: 0.3rem;
+}
+
+.auth-header p {
+    color: var(--text-muted);
+    font-size: 0.875rem;
+}

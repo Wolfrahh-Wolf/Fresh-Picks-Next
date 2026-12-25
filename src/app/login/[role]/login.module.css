@@ -1,0 +1,31 @@
+/* Login page-specific auth styles — ported 1:1 from
+   legacy-fresh-picks/templates/login.html:16-19 (card max-width) and :40-59
+   (responsive tablet/mobile blocks). Shared base rules live in
+   src/app/auth.module.css; import shared BEFORE this module so these media
+   overrides win equal-specificity ties (CSS order follows import order —
+   ADR-0007 / next css.md). */
+
+.auth-card {
+    max-width: 440px;
+}
+
+/* ── Responsive: Tablet (769px–1024px) ── */
+@media (max-width: 1024px) {
+    .auth-wrapper {
+        min-height: calc(100vh - 120px);
+    }
+}
+
+/* ── Responsive: Mobile (≤768px) ── */
+@media (max-width: 768px) {
+    .auth-wrapper {
+        padding: 1.25rem 0.75rem;
+        min-height: calc(100vh - 100px);
+    }
+    .auth-card :global(.card-body) {
+        padding: 1.5rem 1.25rem;
+    }
+    .auth-header h2 {
+        font-size: 1.3rem;
+    }
+}
