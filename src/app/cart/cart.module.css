@@ -1,0 +1,416 @@
+/* Cart page styles — ported 1:1 from legacy-fresh-picks/templates/cart.html
+   per-template <style> block (progress family :7-45, step bar :48-87, toast
+   system :88-136, item rows :137-168, summary :169-190, empty state :431-432,
+   responsive :439-464) plus the orphaned src/css/dark-theme.css cart hooks
+   (:22-41 — cross-referenced against src/ usage; deleted in B6 per D-21).
+   Structural classes (.profile-field*, .btn*, .badge*, .card*, Bootstrap
+   grid/utilities) are global dark-theme.css/globals.css rules consumed as
+   literals; legacy inline geometry that won the cascade in legacy (item-row
+   gap/padding, free-badge margin) is ported as module rules. Scoped under
+   .cart-root so shared Bootstrap utility combinations on other pages are not
+   affected (B4/B5 precedent). */
+
+/* ── Page header (cart.html:86-87) ── */
+.cart-root :global(.cart-page-header) {
+    margin-bottom: 1.5rem;
+}
+.cart-root :global(.cart-header-sub) {
+    font-size: 0.78rem;
+    margin-top: 0.15rem;
+}
+
+/* ── Step indicator bar (cart.html:48-85) ── */
+.cart-root :global(.cart-step-bar) {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+.cart-root :global(.step-pill) {
+    padding: 0.35rem 0.9rem;
+    border-radius: 20px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    background: var(--bg-elevated);
+    color: var(--text-muted);
+    border: 1px solid var(--border-color);
+    white-space: nowrap;
+    transition: background var(--transition), color var(--transition),
+                border-color var(--transition);
+    user-select: none;
+}
+.cart-root :global(.step-pill.active) {
+    /* rgba(0,122,204,0.18) is a legacy-only literal (18% of #007ACC) with no
+       token equivalent — kept verbatim per D-12. */
+    background: rgba(0, 122, 204, 0.18);
+    color: var(--accent-hover);
+    border-color: var(--accent);
+}
+.cart-root :global(.step-pill.done) {
+    /* rgba(40,167,69,0.12) is a legacy-only literal (12% of #28A745) — D-12. */
+    background: rgba(40, 167, 69, 0.12);
+    color: var(--success);
+    border-color: var(--success);
+}
+.cart-root :global(.step-line) {
+    flex: 1;
+    height: 2px;
+    background: var(--border-color);
+    min-width: 12px;
+    transition: background var(--transition);
+}
+.cart-root :global(.step-line.done) {
+    background: var(--success);
+}
+
+/* ── Toast system (cart.html:88-136) ──
+   The global #toastContainer rule (public/css/dark-theme.css:413-421, an
+   Admin/Inventory alias) also matches this container; the compound selector
+   below outranks the bare id selector (1,1,0 > 1,0,0) so the legacy cart
+   values win on z-index/gap/width. Triggers are NOT wired in B6 — the
+   container + CSS family are restored for parity (recorded follow-up). */
+.cart-root :global(#toastContainer) {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+    max-width: 380px;
+    width: calc(100vw - 3rem);
+}
+.cart-root :global(.cart-toast) {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.6rem;
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius);
+    border-left: 3px solid transparent;
+    background: var(--bg-surface);
+    /* Legacy quirk kept verbatim (cart.html:105-107): the border shorthand
+       below resets border-left to 1px; the --success/--danger/--warning/--info
+       variants re-set border-left-color. */
+    border: 1px solid var(--border-color);
+    /* rgba(0,0,0,0.45) legacy-only literal — D-12. */
+    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+    font-size: 0.875rem;
+    color: var(--text-primary);
+    opacity: 0;
+    transform: translateX(24px);
+    transition: opacity 0.3s ease, transform 0.3s ease;
+    pointer-events: all;
+    min-width: 260px;
+}
+.cart-root :global(.cart-toast--visible) {
+    opacity: 1;
+    transform: translateX(0);
+}
+.cart-root :global(.cart-toast--success) {
+    border-left-color: var(--success);
+}
+.cart-root :global(.cart-toast--danger) {
+    border-left-color: var(--danger);
+}
+.cart-root :global(.cart-toast--warning) {
+    border-left-color: var(--warning);
+}
+.cart-root :global(.cart-toast--info) {
+    border-left-color: var(--accent);
+}
+.cart-root :global(.cart-toast-icon) {
+    flex-shrink: 0;
+    margin-top: 0.05rem;
+    font-size: 1rem;
+}
+.cart-root :global(.cart-toast-msg) {
+    flex: 1;
+    line-height: 1.4;
+}
+.cart-root :global(.cart-toast-close) {
+    flex-shrink: 0;
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    font-size: 1rem;
+    line-height: 1;
+    padding: 0;
+    margin-left: auto;
+    transition: color var(--transition);
+}
+.cart-root :global(.cart-toast-close:hover) {
+    color: var(--text-primary);
+}
+
+/* ── Cart progress family (cart.html:7-45) — page-level freebie surface;
+   the legacy summary min-order bar is intentionally NOT ported (E2E clicks
+   Proceed immediately). Orphan .cart-progress .progress-bar transition was
+   0.3s; legacy fill rule (:18) is newer → 0.4s kept (recorded). Pulse
+   references the GLOBAL fp-pulse-green keyframes (globals.css:418-428, D-14)
+   by name — no local copy (module-local keyframes churn avoided). */
+.cart-root :global(.cart-progress-track) {
+    height: 8px;
+    background: var(--bg-elevated);
+    border-radius: 4px;
+    overflow: hidden;
+}
+.cart-root :global(.cart-progress-fill) {
+    height: 100%;
+    border-radius: 4px;
+    width: 0%;
+    /* Legacy is newer: 0.4s (orphan dark-theme copy said 0.3s) — recorded. */
+    transition: width 0.4s ease, background-color 0.4s ease;
+    background-color: var(--danger);
+}
+.cart-root :global(.cart-progress-fill--danger) {
+    background-color: var(--danger);
+}
+.cart-root :global(.cart-progress-fill--warning) {
+    /* Legacy quirk kept verbatim (cart.html:22): the "warning" variant is
+       accent-coloured, not orange. */
+    background-color: var(--accent);
+}
+.cart-root :global(.cart-progress-fill--success) {
+    background-color: var(--success);
+}
+.cart-root :global(.cart-progress-labels) {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+}
+.cart-root :global(.cart-progress-label) {
+    font-size: 0.78rem;
+    font-weight: 600;
+}
+.cart-root :global(.cart-progress-label--danger) {
+    color: var(--danger);
+}
+.cart-root :global(.cart-progress-label--warning) {
+    /* Legacy quirk kept verbatim (cart.html:39). */
+    color: var(--accent-light);
+}
+.cart-root :global(.cart-progress-label--success) {
+    color: var(--success);
+}
+.cart-root :global(.cart-progress-pulse) {
+    animation: fp-pulse-green 1.4s ease-in-out infinite;
+}
+
+/* ── Item rows (cart.html:137-168 + orphan :22-28) ──
+   Legacy rendered rows inside ONE card (card-body p-0) with inline geometry
+   that won the cascade (gap 0.85rem, padding 0.85rem 1rem) — ported as the
+   module rule values. Orphan transitions (opacity 0.3s) and hover
+   border-color accent-light !important merged in. */
+.cart-root :global(.cart-item-row) {
+    display: flex;
+    align-items: center;
+    gap: 0.85rem;
+    padding: 0.85rem 1rem;
+    border-bottom: 1px solid var(--border-color);
+    transition: background var(--transition), opacity 0.3s ease;
+}
+.cart-root :global(.cart-item-row):hover {
+    /* rgba(255,255,255,0.025) legacy-only literal — D-12. */
+    background: rgba(255, 255, 255, 0.025);
+    border-color: var(--accent-light) !important;
+}
+/* Removing state (legacy removeItem opacity 0.4, cart.html:1284-1301): the
+   Next row keeps a `removing` flag; opacity 0.5 + transition carries the
+   collapse intent without the maxHeight animation. */
+.cart-root :global(.cart-item-row).row-removing {
+    opacity: 0.5;
+    pointer-events: none;
+}
+/* Last row: legacy inline border-bottom:none (:1153) + --last class (:145,
+   used at :1149) — the BOMB rule below carries the conditional. */
+.cart-root :global(.cart-item-row).row-last {
+    border-bottom: none;
+}
+.cart-root :global(.cart-free-badge) {
+    background: rgba(40, 167, 69, 0.18);
+    border: 1px solid rgba(40, 167, 69, 0.4);
+    color: var(--success);
+    font-size: 0.68rem;
+    font-weight: 700;
+    padding: 0.15em 0.5em;
+    border-radius: 4px;
+    /* margin-left from legacy inline usage (cart.html:1167) — inline-wins
+       geometry ported as module rule. */
+    margin-left: 0.4rem;
+}
+.cart-root :global(.cart-remove-btn) {
+    background: none;
+    border: none;
+    color: var(--text-muted);
+    cursor: pointer;
+    padding: 0.3rem;
+    border-radius: var(--radius);
+    flex-shrink: 0;
+    font-size: 1rem;
+    transition: color var(--transition), background var(--transition);
+    line-height: 1;
+}
+.cart-root :global(.cart-remove-btn:hover) {
+    color: var(--danger);
+    /* rgba(244,71,71,0.08) legacy-only literal — D-12. */
+    background: rgba(244, 71, 71, 0.08);
+}
+
+/* ── Row geometry ported from legacy inline styles (cart.html:1154-1189) ── */
+.row-img {
+    flex-shrink: 0;
+    width: 64px;
+    height: 64px;
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: var(--bg-elevated);
+}
+.row-img img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+.row-info {
+    flex: 1;
+    min-width: 0;
+}
+.row-name-line {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-bottom: 0.25rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.row-item-id {
+    font-family: var(--font-mono);
+}
+/* Name span carries MODULE bold weight, not literal fw-bold: catalog.spec
+   matches span.fw-bold inside .cart-item-row in strict mode (qty span keeps
+   the literal). text-bright global class stays. */
+.row-name {
+    font-weight: 700;
+}
+.row-meta-line {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    flex-wrap: wrap;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+.row-veg-dot {
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1px solid var(--text-bright);
+    flex-shrink: 0;
+}
+.row-veg-dot--veg {
+    background-color: var(--success);
+}
+.row-veg-dot--nonveg {
+    /* #dc3545 (Bootstrap danger) has no exact token equivalent — legacy-only
+       literal kept per D-12. */
+    background-color: #dc3545;
+}
+.row-qty {
+    min-width: 50px;
+    text-align: center;
+    color: var(--text-primary);
+}
+
+/* ── Summary card (cart.html:169-190 + orphan :34-41) ──
+   The card carries BOTH cart-summary (orphan backdrop-filter + card-body
+   radius) and cart-summary-sticky (legacy :549). The legacy min-order
+   progress wrapper (.cart-summary-sticky .mt-3.mb-3, :26-33) is NOT ported —
+   that bar is skipped per E2E ruling. */
+.cart-root :global(.cart-summary) {
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+}
+.cart-root :global(.cart-summary .card-body) {
+    border-radius: 12px;
+}
+.cart-root :global(.cart-summary-sticky) {
+    position: sticky;
+    top: 80px;
+}
+.cart-root :global(.cart-grand-total) {
+    font-size: 1.3rem !important;
+    font-weight: 700 !important;
+    color: var(--accent-hover) !important;
+}
+/* Grand Total row: legacy inline border-bottom:none (cart.html:563) →
+   compound selector per B3 pattern (beats global .profile-field (0,1,0)
+   order-independently). */
+.cart-root .summary-row-last {
+    border-bottom: none;
+}
+.cart-root :global(.cart-freebie-progress-box) {
+    background: rgba(40, 167, 69, 0.07);
+    border: 1px dashed rgba(40, 167, 69, 0.3);
+    border-radius: var(--radius);
+    padding: 0.6rem 0.85rem;
+    font-size: 0.78rem;
+    margin-bottom: 1rem;
+}
+.cart-root :global(.cart-freebie-banner) {
+    background: rgba(40, 167, 69, 0.12);
+    border: 1px solid rgba(40, 167, 69, 0.4);
+    color: var(--success);
+    border-radius: var(--radius);
+    padding: 0.75rem 1rem;
+    font-size: 0.875rem;
+}
+/* Freebie-unlocked span: legacy inline color (cart.html:1275) → module class
+   per the no-inline-legacy-styles ruling. */
+.freebie-unlocked {
+    color: var(--success);
+}
+
+/* ── Empty state (cart.html:431-432 + markup :937-946) — the legacy's OWN
+   rules; the orphan .cart-empty-icon copy (:63-66) is dropped. */
+.cart-root :global(.cart-empty-state) {
+    text-align: center;
+    padding: 4rem 1rem;
+}
+.cart-root :global(.cart-empty-icon) {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    display: block;
+}
+
+/* ── Responsive (cart.html:439-464) — rcpt-*/success-icon/.d-flex button
+   rules dropped (dead surfaces); scoped under .cart-root. */
+@media (max-width: 1024px) {
+    .cart-root :global(.cart-summary-sticky) {
+        position: static;
+    }
+    .cart-root :global(.col-lg-8),
+    .cart-root :global(.col-lg-4) {
+        width: 100%;
+    }
+}
+@media (max-width: 768px) {
+    .cart-root :global(#toastContainer) {
+        left: 1rem;
+        right: 1rem;
+        bottom: 1rem;
+        width: auto;
+        max-width: 100%;
+    }
+    .cart-root :global(.cart-step-bar) {
+        gap: 2px;
+    }
+    .cart-root :global(.step-pill) {
+        padding: 0.3rem 0.55rem;
+        font-size: 0.7rem;
+    }
+    .cart-root :global(.cart-item-row) {
+        gap: 0.6rem;
+        padding: 0.75rem 1rem;
+    }
+}

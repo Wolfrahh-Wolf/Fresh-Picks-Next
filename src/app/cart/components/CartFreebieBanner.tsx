@@ -1,45 +1,28 @@
 /**
- * Freebie banner — shows freebie eligibility status.
+ * Freebie banner — shown when the freebie is unlocked.
+ *
+ * B6: verbatim copy from legacy cart.html:537-544. Non-applicable renders
+ * NOTHING (legacy toggles d-none; the summary freebie progress box carries
+ * the remaining-amount messaging instead).
  */
 
 interface CartFreebieBannerProps {
-  paidTotal: number;
-  triggerAmount: number;
   applicable: boolean;
 }
 
-export default function CartFreebieBanner({ paidTotal, triggerAmount, applicable }: CartFreebieBannerProps) {
-  if (applicable) {
-    return (
-      <div
-        className="alert mb-3"
-        role="alert"
-        style={{
-          backgroundColor: "rgba(40, 167, 69, 0.15)",
-          borderColor: "var(--success)",
-          color: "var(--success)",
-          borderRadius: "8px",
-        }}
-      >
-        <strong>🎉 Freebie unlocked!</strong> Your paid items total ₹{paidTotal.toFixed(2)} — you qualify for a free gift.
-      </div>
-    );
+export default function CartFreebieBanner({ applicable }: CartFreebieBannerProps) {
+  if (!applicable) {
+    return null;
   }
 
-  const remaining = triggerAmount - paidTotal;
-
   return (
-    <div
-      className="alert mb-3"
-      role="alert"
-      style={{
-        backgroundColor: "rgba(204, 167, 0, 0.1)",
-        borderColor: "var(--warning)",
-        color: "var(--warning)",
-        borderRadius: "8px",
-      }}
-    >
-      Add ₹{remaining.toFixed(2)} more of paid items to unlock a free gift!
+    <div className="mt-3">
+      <div className="cart-freebie-banner">
+        <i className="bi bi-gift-fill me-2"></i>
+        <strong>Freebie unlocked!</strong>{" "}
+        You&apos;ll receive free Curry Leaves &amp; Coriander with your order
+        (applied automatically at checkout).
+      </div>
     </div>
   );
 }
