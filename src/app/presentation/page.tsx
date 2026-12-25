@@ -1,4 +1,5 @@
 import Link from "next/link";
+import styles from "./presentation.module.css";
 
 /**
  * S2 — Presentation page.
@@ -19,17 +20,21 @@ export default function PresentationPage() {
   return (
     <div className="container">
       {/* ── Hero ── */}
-      <div className="presentation-hero">
+      <div className={styles["presentation-hero"]}>
         <i
-          className="bi bi-basket3-fill presentation-logo"
+          className={`bi bi-basket3-fill ${styles["presentation-logo"]}`}
           aria-hidden="true"
         ></i>
-        <h1 className="presentation-title">Fresh Picks</h1>
-        <p className="presentation-tagline">
+        <h1 className={styles["presentation-title"]}>Fresh Picks</h1>
+        <p className={styles["presentation-tagline"]}>
           Your neighbourhood grocery store, now online.<br />
           Fresh produce, fast delivery.
         </p>
-        <Link href="/" className="btn btn-primary btn-lg px-5 py-3">
+        <Link
+          href="/"
+          className="btn btn-primary btn-lg px-5 py-3"
+          style={{ fontSize: "1.1rem", fontWeight: 600 }}
+        >
           <i className="bi bi-rocket-takeoff me-2"></i>Get Started
         </Link>
       </div>

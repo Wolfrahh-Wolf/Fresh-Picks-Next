@@ -56,6 +56,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **users.email uniqueness** — `users.email` now carries a `UNIQUE` constraint (migration `0001_warm_xavin` swaps `ix_users_email` → `uq_users_email`), closing duplicate-email registration (2026-12-24)
 - **E2E global teardown** — FK-safe cleanup order (cart_items → order_items → orders → users, scoped to the test user) so leftover cart rows no longer FK-block the users-delete between runs (2026-12-24)
 - **Landing page styles ported (UI-replica B1, D-1/D-24)** — legacy `index.html` per-template style block (~26 `lp-*` classes + `lp-float`/`lp-bounce` keyframes + eng-card accent variants + 1024/768 responsive rules) ported 1:1 into the first CSS module `src/app/page.module.css` (ADR-0007 layer 4; convention-setter) — hero/features/engineering sections had been rendering unstyled; user-portal icon entity corrected from U+1F6F4 (scooter) to U+1F6D2 (cart) matching legacy `index.html:503` (2026-12-25)
+- **Presentation page styles ported (UI-replica B2, D-2)** — legacy `presentation.html:8-204` style block (`presentation-*` hero classes, `@keyframes float`, section/pres-grid/unified-card rules + 1024/768 responsive) ported 1:1 into `src/app/presentation/presentation.module.css`; hero CTA restored to legacy inline sizing; OQ-5/S2 sanctioned content reduction stands — rules of dropped sections ported inert (2026-12-25)
 
 ### Security
 

@@ -1,0 +1,228 @@
+/**
+ * Presentation page styles — 1:1 port of the legacy per-template style block
+ * (legacy-fresh-picks/templates/presentation.html:8-204), ADR-0007 layer 4
+ * (second CSS module; conventions set by src/app/page.module.css at B1).
+ *
+ * Rulings honoured here:
+ * - OQ-5 / DESIGN.md S2 (user-approved 2026-12-06): the sanctioned content
+ *   reduction stands — legacy-tech sections (Algorithmic Core DSA, legacy-tech
+ *   engineering cards) and the simplified pres-grid sections stay dropped;
+ *   the approved project-summary paragraph is the surviving content. The
+ *   full style block is still ported 1:1: rules whose sections were dropped
+ *   (.section-title, .subsection-title, .pres-*, .unified-*, .bg-icon,
+ *   .card-content, .card-header-flex) remain inert — zero visual delta.
+ * - Class names are module-scoped; `@keyframes float` is module-scoped too
+ *   (no global `float` keyframe exists in Next CSS — verified 2026-12-25).
+ * - Token mapping: legacy `--bg-main` → canonical `--bg-primary`
+ *   (identical #1e1e1e; B0 token consolidation).
+ * - Bootstrap utility/icon classes stay global (ADR-0007 layers 1/4).
+ */
+
+/* ── Hero ─────────────────────────────────────────────────────────── */
+.presentation-hero {
+  min-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+}
+
+.presentation-logo {
+  font-size: 5rem;
+  /* Legacy quirk kept 1:1: -webkit-text-fill-color (not `color`) tints the
+     glyph in WebKit/Blink. */
+  -webkit-text-fill-color: var(--accent);
+  margin-bottom: 1rem;
+  animation: float 3s ease-in-out infinite;
+}
+
+.presentation-title {
+  font-size: 3.5rem;
+  font-weight: 800;
+  color: var(--text-bright);
+  letter-spacing: -1px;
+}
+
+.presentation-tagline {
+  font-size: 1.25rem;
+  color: var(--text-muted);
+  max-width: 600px;
+  margin: 1.5rem auto 2.5rem auto;
+}
+
+@keyframes float {
+  0% { transform: translateY(0px); }
+  50% { transform: translateY(-10px); }
+  100% { transform: translateY(0px); }
+}
+
+/* ── Section titles ──
+   Sections dropped per OQ-5/S2 ruling — inert (ported 1:1). */
+.section-title {
+  font-size: 2rem;
+  font-weight: 700;
+  color: var(--text-bright);
+  margin-bottom: 1.5rem;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  padding-bottom: 0.5rem;
+}
+.section-title i {
+  color: var(--accent);
+}
+
+.subsection-title {
+  font-size: 1.3rem;
+  color: var(--accent-light);
+  margin-bottom: 1.25rem;
+  margin-top: 2rem;
+  font-weight: 600;
+}
+
+/* ── General card grid ── (inert — ported 1:1) */
+.pres-grid {
+  display: grid;
+  /* Adjusted to 200px to allow 4 or 5 cards in a single row on desktop */
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1.5rem;
+  margin-bottom: 3rem;
+  justify-content: center;
+}
+
+/* ── Minimal cards (Application Features) ── (inert — ported 1:1) */
+.pres-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem;
+  text-align: center;
+  transition: transform var(--transition), border-color var(--transition);
+  text-decoration: none;
+  display: block;
+  color: inherit;
+}
+.pres-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(0, 122, 204, 0.4);
+  text-decoration: none;
+  color: inherit;
+}
+.pres-icon {
+  font-size: 2.2rem;
+  margin-bottom: 0.75rem;
+  color: var(--accent);
+  transition: transform 0.3s ease;
+}
+.pres-card:hover .pres-icon {
+  transform: scale(1.1);
+}
+.pres-card h4 {
+  font-size: 1.1rem;
+  color: var(--text-primary);
+  font-weight: 600;
+  margin-bottom: 0.5rem;
+}
+.pres-card p {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin: 0;
+}
+
+/* ── Unified premium card style ── (inert — ported 1:1) */
+.unified-card {
+  /* Legacy var(--bg-main) → canonical var(--bg-primary): identical
+     #1e1e1e (B0 token consolidation). */
+  background: linear-gradient(145deg, var(--bg-surface) 0%, var(--bg-primary) 100%);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-lg);
+  padding: 1.75rem;
+  transition: all 0.3s ease;
+  position: relative;
+  overflow: hidden;
+  text-decoration: none;
+  display: block;
+  color: inherit;
+}
+.unified-card:hover {
+  transform: scale(1.03);
+  box-shadow: 0 10px 30px rgba(0, 122, 204, 0.15);
+  border-color: var(--accent);
+  text-decoration: none;
+  color: inherit;
+}
+
+/* Background watermark icon for visual flair */
+.unified-card .bg-icon {
+  position: absolute;
+  right: -15px;
+  bottom: -20px;
+  font-size: 6rem;
+  color: rgba(255, 255, 255, 0.03);
+  transform: rotate(-15deg);
+  transition: all 0.3s ease;
+  z-index: 0;
+}
+.unified-card:hover .bg-icon {
+  color: rgba(0, 122, 204, 0.1);
+  transform: rotate(0deg) scale(1.1);
+}
+
+.card-content {
+  position: relative;
+  z-index: 1;
+}
+
+.card-header-flex {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.card-header-flex i {
+  font-size: 1.5rem;
+  color: var(--accent);
+}
+
+.unified-title {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-bright);
+  margin: 0;
+}
+.unified-badge {
+  font-family: var(--font-mono);
+  color: var(--success);
+  font-size: 0.8rem;
+  margin-bottom: 1rem;
+  display: inline-block;
+  background: rgba(78, 201, 176, 0.1);
+  padding: 0.2rem 0.6rem;
+  border-radius: 4px;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ══════════════════════════════════════════════════════════════════ */
+/* Responsive: Tablet (769px–1024px) */
+@media (max-width: 1024px) {
+  .presentation-title { font-size: 2.8rem; }
+  .pres-grid { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 1rem; }
+}
+
+/* Responsive: Mobile (≤768px) */
+@media (max-width: 768px) {
+  .presentation-hero { min-height: 60vh; padding: 2rem 0; }
+  .presentation-logo { font-size: 3.5rem; }
+  .presentation-title { font-size: 2rem; letter-spacing: -0.5px; }
+  .presentation-tagline { font-size: 1rem; }
+  .section-title { font-size: 1.5rem; }
+  .pres-grid { grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+  .unified-card { padding: 1.25rem; }
+  .unified-title { font-size: 1rem; }
+  .unified-card .bg-icon { font-size: 4rem; }
+}
