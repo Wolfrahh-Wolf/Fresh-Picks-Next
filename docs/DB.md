@@ -47,7 +47,7 @@ Not tables by design: the pending-checkout session (15-minute TTL) and all rate-
 | `free_items` | Freebie item | vf_id, stock_g, free_qty_g | CHECK stock_g >= 0 |
 | `delivery_boys` | Delivery staff | boy_id, name, is_active, last_assigned | — |
 | `orders` | Customer order | order_id, user_id, total_amount, status, created_at, deleted_at | FK user / delivery boy; UNIQUE razorpay_payment_id |
-| `order_items` | Order line item | order_id, item_id, qty_g, price_at_order | FK order ON DELETE CASCADE; CHECK qty_g > 0 |
+| `order_items` | Order line item | order_id, item_id, qty_g, price_at_order | FK order NO ACTION; CHECK qty_g > 0 |
 | `cart_items` | Cart line per user | user_id, item_id, qty_g, price_per_1000g | UNIQUE (user_id, item_id); CHECK qty_g > 0 |
 | `otp_verifications` | OTP flow record | full_key, otp_hash, expires_at, attempts | UNIQUE full_key |
 
@@ -131,7 +131,7 @@ Not tables by design: the pending-checkout session (15-minute TTL) and all rate-
 | Column | Type | Null | Default | Constraints / notes |
 |---|---|---|---|---|
 | id | integer (serial) | NO | auto | PK |
-| order_id | varchar(20) | NO | — | FK `orders.order_id` **ON DELETE CASCADE** — legacy ORM declared `cascade="all, delete-orphan"` but the Alembic FK had no `ondelete` (drift); now explicit |
+| order_id | varchar(20) | NO | — | FK `orders.order_id` **NO ACTION** — legacy ORM declared `cascade="all, delete-orphan"` but the Alembic FK had no `ondelete` (drift); no delivered migration ever declared `CASCADE` |
 | item_id | varchar(20) | NO | — | polymorphic `V####` / `VF####`; **no FK by design** |
 | name | varchar(128) | NO | — | snapshot of the item name |
 | qty_g | integer | NO | — | `CHECK (qty_g > 0)`; per-line quantity is the exact stock-restoration quantity (N25) |
@@ -181,7 +181,7 @@ Foreign keys (all NO ACTION unless stated):
 | orders | user_id | users.user_id | NO | NO ACTION | receipt-owner verifiability (N1) |
 | orders | delivery_boy_id | delivery_boys.boy_id | YES | NO ACTION | NULL = unassigned |
 | orders | deleted_by | admins.admin_id | YES | NO ACTION | NEW; set with `deleted_at` (OQ-4) |
-| order_items | order_id | orders.order_id | NO | **CASCADE** | legacy drift fixed (ORM said delete-orphan; migration FK had no `ondelete`) |
+| order_items | order_id | orders.order_id | NO | NO ACTION | legacy ORM said delete-orphan; delivered FK: `ON DELETE NO ACTION` |
 | cart_items | user_id | users.user_id | NO | NO ACTION | legacy default |
 
 Deliberately **not** foreign keys: `order_items.item_id`, `cart_items.item_id` (polymorphic `V####` / `VF####`).
@@ -225,7 +225,7 @@ Legacy `ix_users_username` was a non-unique index sitting atop the `username` un
 | orders | ix_orders_created_at (created_at) | time-ordered listing, analytics |
 | orders | uq razorpay_payment_id | payment-webhook idempotency |
 | order_items | PK id | line identity |
-| order_items | ix_order_items_order_id (order_id) | receipt line items; CASCADE scan on order delete |
+| order_items | ix_order_items_order_id (order_id) | receipt line items; FK scan on order delete |
 | cart_items | PK id | row identity |
 | cart_items | uq_cart_user_item (user_id, item_id) | upsert on add/update; leading column also serves the FK |
 | otp_verifications | PK id | row identity |
@@ -273,7 +273,7 @@ Legacy → new column mapping (anything not listed is carried 1:1, name included
 | products.price_per_1000g, orders.total_amount, order_items.price_at_order, cart_items.price_per_1000g | `Float` | `numeric(12,2)` | money |
 | products.stock_g, free_items.stock_g | no check | `CHECK (>= 0)` | backstop for the transactional decrement (N9) |
 | order_items.qty_g, cart_items.qty_g | no check | `CHECK (> 0)` | |
-| order_items.order_id FK | no `ondelete` (ORM said delete-orphan — drift) | `ON DELETE CASCADE` | explicit |
+| order_items.order_id FK | no `ondelete` (ORM said delete-orphan — drift) | `ON DELETE NO ACTION` | kept — no schema change (soft delete is M10) |
 
 ### Migration workflow (drizzle-kit generated migrations)
 
