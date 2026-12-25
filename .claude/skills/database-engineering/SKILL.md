@@ -1,6 +1,6 @@
 ---
 name: database-engineering
-description: "Use when designing, reviewing, or debugging data layers: PostgreSQL, MongoDB, schemas, migrations, queries, indexes, or database performance."
+description: "Use when designing, reviewing, or debugging data layers: PostgreSQL, MongoDB, schemas, constraints, expand/contract migrations, backfills, queries, indexes, EXPLAIN plans, or database performance."
 ---
 
 # Database Engineering
@@ -23,7 +23,7 @@ Delivers correct, migration-safe, and index-backed data models and queries for P
 
 ## References
 
-Open **1 `stack-*` reference** for the project's engine plus **1–2 core references** as needed (max 4 total). If the engine is missing below, flag it in `Docs impact`.
+Open **1 `stack-*` reference** for the project's engine plus **1–3 core references** as needed (max 4 total). If the engine is missing below, flag it in `Docs impact`.
 
 | Read | When |
 |---|---|
@@ -34,7 +34,7 @@ Open **1 `stack-*` reference** for the project's engine plus **1–2 core refere
 
 ## Standards
 
-- Read locked engine and driver/ORM versions from `docs/TECH-STACK.md` or manifests, and confirm syntax via `context7` before using version-gated features.
+- Read locked engine and driver/ORM versions from `docs/TECH-STACK.md` or manifests; confirm syntax via `context7` (if available) or official docs before using version-gated features.
 - Enforce invariants in the database (`NOT NULL`, `UNIQUE`, `CHECK`, foreign keys, validators), not only in application code.
 - Every migration is versioned, committed, never edited after it has been applied, and ships with rollback or roll-forward notes in `docs/DB.md`.
 - Ship breaking schema changes as expand → migrate → contract across separate releases; never rename or drop in the same release that stops using the old shape.

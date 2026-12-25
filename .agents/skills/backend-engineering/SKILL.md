@@ -1,6 +1,6 @@
 ---
 name: backend-engineering
-description: "Use when building, reviewing, or debugging server-side code: Node/Express, Python, Next.js server, Java, C++, auth, error handling, caching, or performance."
+description: "Use when implementing, reviewing, or debugging server-side code: handlers, middleware, background jobs, auth, error handling, caching, or performance in Node/Express, Python, Next.js server, Java, or C++."
 ---
 
 # Backend Engineering
@@ -20,7 +20,7 @@ Delivers secure, observable, production-ready server behavior across supported b
 
 ## References
 
-Open **1 `stack-*` reference** for the project's runtime plus **1–2 core references** as needed (max 4 total). If the project's stack is missing below, flag it in `Docs impact`.
+Open **1 `stack-*` reference** for the project's runtime plus **1–3 core references** as needed (max 4 total). If the project's stack is missing below, flag it in `Docs impact`.
 
 | Read | When |
 |---|---|
@@ -35,14 +35,11 @@ Open **1 `stack-*` reference** for the project's runtime plus **1–2 core refer
 
 ## Standards
 
-- Check `docs/TECH-STACK.md` / manifest versions and consult `context7` before using framework or auth/cache APIs.
-- Keep route handlers thin; push business logic into services and data access into repositories.
-- Validate all inbound data (body, query, params, headers) at the trust boundary before business logic.
-- Enforce `authenticate → authorize → access` on every protected operation; deny by default and check object/tenant ownership.
-- Hash passwords with Argon2id or bcrypt using vetted parameters and libraries (`backend-engineering/auth-and-authorization.md` for cost details); use vetted crypto only.
+- Check `docs/TECH-STACK.md` / manifest versions; consult `context7` (if available) or official docs before using framework or auth/cache APIs.
+- Enforce `authenticate → authorize → access` on every protected operation; deny by default and derive object/tenant ownership from verified server identity.
+- Hash passwords with Argon2id or bcrypt using vetted parameters (`backend-engineering/auth-and-authorization.md`); use constant-time comparisons for tokens/HMACs.
 - Set explicit timeouts on every outbound HTTP, DB, and cache call; apply backpressure under load.
-- Never swallow errors or leak stack traces, SQL, or secrets in responses/logs; read secrets from env vars (`.env.example` for names).
-- Emit structured logs (timestamp, level, request ID, duration), expose a health check, and handle `SIGTERM`/`SIGINT` cleanly.
+- Never swallow errors or leak stack traces, SQL, or secrets in responses/logs; emit structured logs (`requestId`, duration, level), expose health checks, and handle `SIGTERM`/`SIGINT` cleanly.
 
 ## Verification
 

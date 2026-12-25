@@ -1,6 +1,6 @@
 ---
 name: testing-engineering
-description: "Use when planning, writing, running, or reviewing tests: strategy, TDD, unit, integration, Playwright E2E, test design, or test doubles."
+description: "Use when planning, writing, running, or reviewing tests: strategy, TDD, Vitest/Jest/pytest unit and integration tests, Playwright E2E, mocks/fakes, coverage, or flaky test fixes."
 ---
 
 # Testing Engineering
@@ -37,7 +37,7 @@ Open only what the task needs (max 2 for most tasks; 4 is the hard cap).
 
 ## Standards
 
-- Check the manifest or lockfile and `context7` for the installed runner version before using mock, timer, fixture, coverage, or Playwright APIs; the project's runner and layout win.
+- Check the manifest or lockfile and `context7` (if available, else official docs) for installed runner APIs; the project's runner and layout win.
 - Use the lowest level that can fail for the right reason; never repeat a rule at a higher level.
 - Every criterion maps to at least one test; expected values come from the requirement or hand calculation, never from running the code under test.
 - Every new test is seen failing for the intended reason (assertion on the missing behavior, not import, typo, or setup) before it counts.

@@ -1,6 +1,6 @@
 ---
 name: architecture-planning
-description: "Use when defining requirements, acceptance criteria, system design, ADRs, task breakdown, estimates, tech evaluations, or spikes."
+description: "Use when defining requirements (FR/NFR), acceptance criteria, system design, ADRs, vertical task breakdown, low/likely/high estimates, tech evaluations, or time-boxed spikes before coding."
 ---
 
 # Architecture Planning

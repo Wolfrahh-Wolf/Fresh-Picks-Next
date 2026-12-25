@@ -1,11 +1,11 @@
 ---
 name: git-version-control
-description: "Use when branching, committing, merging, rebasing, bisecting, or handling pull requests with Git and the GitHub CLI."
+description: "Use when branching, creating worktrees, committing, resolving merge/rebase conflicts, force-pushing safely, recovering lost commits, or opening and merging pull requests with Git and the GitHub CLI (gh)."
 ---
 
 # Git Version Control
 
-Keeps history clean, reviewable, and recoverable: safe branching, Conventional Commits, merge/rebase decisions, pull requests, and `gh` CLI usage.
+Keeps history clean, reviewable, and recoverable: safe branching, commit discipline, merge/rebase decisions, pull requests, and `gh` CLI usage.
 
 ## When to use
 
@@ -30,20 +30,18 @@ Open only what the task needs (max 4 total).
 
 ## Standards
 
-- Follow the project's own conventions first (`CONTRIBUTING`, commit-lint config, existing history, branch protection); use the defaults here only when none exist.
-- Never commit or push to the default or any protected branch; use `git` CLI on feature branches (`feat/`, `fix/`, `test/`, `refactor/`, `docs/`, `chore/` + sub-branches as needed), started from a fetched `origin/<default>`.
-- Commit frequently in small, self-contained logical file groups using Conventional Commits 1.0.0 subjects (imperative, ≤72 chars; mark breaking changes with `!` and an uppercase `BREAKING CHANGE:` footer).
-- Stage by path and read `git diff --cached` before committing; never commit secrets, `.env` files, debug output, or build artifacts; never bypass hooks (`--no-verify`) or signing.
+- Follow the project's own conventions first (`CONTRIBUTING`, commit-lint config, branch protection); commit format and protected-branch rules live in `AGENTS.md` (`Type(scope): Title Case Description`; types: `Feat`, `Fix`, `Refactor`, `Perf`, `Test`, `Docs`, `Build`, `CI`, `Style`, `Chore`).
+- Stage by path and inspect `git diff --cached` before committing; never commit secrets, `.env` files, debug output, or build artifacts; never bypass hooks (`--no-verify`) or signing.
 - Rebase only private commits, merge shared branches, revert published commits; create a backup branch before any history rewrite.
 - Force-push only your own unmerged branch with `--force-with-lease=<ref>:<expected-sha>`; never bare `--force`, never on default or protected branches.
-- Resolve conflicts hunk by hunk with both intents preserved (no blanket `-X ours/theirs`); regenerate lockfiles; run build, lint, and tests before concluding; never weaken tests to resolve or pass.
+- Resolve conflicts hunk by hunk with both intents preserved (no blanket `-X ours/theirs`); regenerate lockfiles; run build, lint, and tests before concluding.
 - Run non-interactively: supply messages (`-m`, `-F`, `--no-edit`) and explicit `gh` flags; pass free text with `--body-file`; never rely on editors or prompts.
-- Open pull requests as drafts with a Conventional Commits title and test evidence in the body; merge with an explicit method plus `--match-head-commit`; never use `--admin` or change protection settings.
-- Add `--method GET` to every `gh api` read; confirm the target repository before a write and read the state back after it; never print tokens.
+- Open pull requests as drafts with test evidence; merge with an explicit method (default: squash) plus `--match-head-commit`; never use `--admin` or change protection settings.
+- Add `--method GET` to every `gh api` read; confirm the target repository before a write and read the state back after it.
 
 ## Verification
 
-- [ ] `git log --format='%h %s' origin/<default>..HEAD` shows only valid Conventional Commits subjects; `git diff origin/<default>...HEAD --stat` lists only intended files.
+- [ ] `git log --format='%h %s' origin/<default>..HEAD` shows only valid `Type(scope): Title Case Description` subjects; `git diff origin/<default>...HEAD --stat` lists only intended files.
 - [ ] No commit or push landed on a protected branch; the branch name passes `git check-ref-format --branch`.
 - [ ] Build, lint, and tests pass after the last merge, rebase, or conflict resolution, and no conflict markers remain.
 - [ ] Any history rewrite has a backup branch; any force push pinned an expected SHA.

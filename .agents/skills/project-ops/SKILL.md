@@ -1,6 +1,6 @@
 ---
 name: project-ops
-description: "Use when onboarding a project, running workflow playbooks, or managing task records and project memory."
+description: "Use when onboarding a repository in docs/ order, choosing workflow playbooks, writing delegation briefs, or managing docs/TASKS.md, task files, and docs/MEMORY.md."
 ---
 
 # Project Ops

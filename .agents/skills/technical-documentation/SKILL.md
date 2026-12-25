@@ -1,6 +1,6 @@
 ---
 name: technical-documentation
-description: "Use when writing or syncing README, CHANGELOG, specifications, API docs, or other project documentation."
+description: "Use when writing or syncing README.md, CHANGELOG.md, docs/ specifications, API documentation, Mermaid diagrams, or resolving code-versus-doc drift."
 ---
 
 # Technical Documentation

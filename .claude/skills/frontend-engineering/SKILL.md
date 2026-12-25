@@ -1,6 +1,6 @@
 ---
 name: frontend-engineering
-description: "Use when building, reviewing, or debugging UI: React, Next.js, Jinja/HTML, state, UI/UX, accessibility, or frontend performance."
+description: "Use when building, reviewing, or debugging web UI: React components, hooks, Next.js App Router, Server vs Client Components, Jinja2/HTML templates, state management, accessibility (WCAG), or Core Web Vitals (LCP, INP, CLS)."
 ---
 
 # Frontend Engineering
@@ -23,7 +23,7 @@ Delivers accessible, fast, maintainable web UI that matches `docs/DESIGN.md`, fo
 
 ## References
 
-Open **1 `stack-*` reference** for the project's UI stack plus **1–2 core references** (max 4 total). If the stack is missing below, flag it in `Docs impact`.
+Open **1 `stack-*` reference** for the project's UI stack plus **1–3 core references** (max 4 total). If the stack is missing below, flag it in `Docs impact`.
 
 | Read | When |
 |---|---|

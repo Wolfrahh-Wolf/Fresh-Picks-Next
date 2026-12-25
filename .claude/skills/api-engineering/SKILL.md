@@ -1,6 +1,6 @@
 ---
 name: api-engineering
-description: "Use when designing, documenting, reviewing, or securing API contracts: REST, OpenAPI, versioning, GraphQL, or rate limiting."
+description: "Use when designing, documenting, reviewing, or securing API contracts: REST resources, RFC 9457 errors, Idempotency-Key, pagination, OpenAPI specs, versioning, GraphQL schemas/DataLoaders, or rate limiting."
 ---
 
 # API Engineering

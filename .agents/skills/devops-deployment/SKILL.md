@@ -1,6 +1,6 @@
 ---
 name: devops-deployment
-description: "Use when containerising, configuring environments or CI/CD, or handling deployments, releases, rollbacks, and monitoring."
+description: "Use when writing or reviewing Dockerfiles, Compose, environment/secret config, CI/CD pipelines (GitHub Actions, OIDC, action pinning), deployments, SemVer releases, rollbacks, health probes, or monitoring."
 ---
 
 # DevOps & Deployment
@@ -19,7 +19,7 @@ Ships changes through reproducible images, least-privilege pipelines, gated rele
 - Health-endpoint or logger handler code, graceful-shutdown code: load `backend-engineering`.
 - Migration authoring and schema design: load `database-engineering`.
 - Threat modeling, secret scanning, or infra/CI hardening audits: load `security-engineering`.
-- Branching, commit conventions, Conventional Commits rules: load `git-version-control`.
+- Branching, commit format, and PR rules: load `git-version-control`.
 - CHANGELOG/README prose and format: load `technical-documentation`.
 
 ## References

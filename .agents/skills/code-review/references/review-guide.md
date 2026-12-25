@@ -1,113 +1,54 @@
 # Code Review Guide
 
-Delta rules for one read-only review pass: ordering, evidence bar, severity and verdict logic, and per-dimension traps (JavaScript/SQL examples; the project's manifest, linter, and ADRs win).
+Delta-only rules for read-only review passes. Finding format, severity scale, and verdict definitions live in the `reviewer` agent definition; project manifest, linter, and ADRs win.
 
 ## Rules & Decisions
 
-### Intake and pass order
-- Read the task file, then `docs/ARCHITECTURE.md`, `docs/DB.md`, `docs/API-CONTRACTS.md`, and accepted ADRs for the touched area **before** the diff. A missing or stale doc is a docs finding; review against surrounding code conventions meanwhile.
-- The author's summary is a claim, not evidence. Trace at least one hop out (callers, callees, tests, config).
+### Intake & pass order
+- Read task file, `docs/ARCHITECTURE.md`, `docs/DB.md`, `docs/API-CONTRACTS.md`, and accepted ADRs for the touched area **before** the diff.
+- Treat the author's summary as a claim, not evidence. Trace at least one hop out (callers, callees, tests, config).
+- Pass order: Correctness (AC → line → failing test) → Data integrity (transactions, DB constraints, migration safety) → Security baseline → Error handling (no silent success, cleanup on throw, bounded outbound calls) → Compatibility (all callers of changed symbols/routes/events/columns/env vars) → Performance (`Path × N × cost`) → Maintainability (misleading/divergent only) → Tests (would they fail if broken) → Docs (source-of-truth + `.env.example`).
 
-| # | Dimension | First thing to hunt |
-|---|---|---|
-| 1 | Correctness | Each AC → code line → test that fails if it breaks; unrequested behavior |
-| 2 | Data integrity | Multi-write without transaction; rule enforced only in app code; migration unsafe for old code |
-| 3 | Security baseline | Table below |
-| 4 | Error handling | Failure that looks like success; cleanup skipped on throw; unbounded outbound call |
-| 5 | Compatibility | Every caller of a changed symbol, route, event, column, env var |
-| 6 | Performance | Path × N × cost, never "looks slow" |
-| 7 | Maintainability | Only misleading or already-divergent code |
-| 8 | Tests | Would any test fail if the behavior broke |
-| 9 | Docs | Source-of-truth docs and `.env.example` match the change |
+### Baseline security checks
+- **Input validation:** type/length/range checks on all new inputs (body, query, header, file, message, env); never client-only.
+- **Injection:** parameterized SQL, arg arrays for shell, resolved paths, output encoding — no concatenation.
+- **Access control:** authn + authz on every route/job; scope object IDs and tenants server-side; never UI-only.
+- **Secrets / logs:** no keys/tokens/conn strings in code/tests/fixtures; no bodies/PII/session IDs/stack traces/table names in logs or errors; new env vars in `.env.example`.
+- **Dependencies / fail-open:** flag new/upgraded manifest/lockfile entries, install scripts, look-alikes, unpinned ranges, permissive CORS, debug mode, or access granted on lookup error.
 
-### Baseline security (not an audit)
-| Check | Signal in the diff |
+### Severity nuance
+- Context shifts severity (e.g., missing authz on `DELETE /accounts/:id` = `critical`; read-only admin page behind documented allowlist = `medium`).
+- Pure maintainability above `medium` is usually a correctness defect — re-file it there.
+- Questions ("checked X; could not confirm Y") do not count as findings or block `approve`.
+
+## Correctness & Performance Traps
+
+| Trap | Check |
 |---|---|
-| Input validation | New input (body, query, header, file, message, env) used without type/length/range checks; client-only validation |
-| Injection | Input concatenated into SQL, shell, path, template, or HTML instead of params, arg arrays, resolved paths, encoding |
-| Access control | New route/job with no authn; authn without authz; request-supplied object ID or tenant used unscoped; role checks only in UI |
-| Secrets | Keys, tokens, connection strings in code/tests/fixtures/logs; new variable missing from `.env.example` |
-| Logs and errors | Bodies, tokens, passwords, session IDs, payment/PII logged; stack traces or table names returned |
-| Dependencies | New or upgraded manifest/lockfile entries, install scripts, look-alike names, unpinned ranges |
-| Fail-open | Access granted when the permission lookup throws; debug mode or permissive CORS on |
+| `if (count)` / `x \|\| default` | `0`, `""`, `false` are valid; use `??` when only null/undefined should default |
+| Money/rates in floats | Integer minor units or decimal; round once at end |
+| Date-only vs date-time | Date-only ISO parses UTC; no-offset parses local; watch DST gaps and `23:59` |
+| IDs > `2^53 - 1` | JS precision loss; require strings |
+| `forEach(async …)` / missing `await` | Unwaited loop; unhandled rejections |
+| `fetch` without `res.ok` / timeout | Resolves on HTTP 500; hangs — use `AbortSignal.timeout(5000)` + `if (!res.ok)` |
+| Retry on non-idempotent write | Duplicate side effect — needs cap, backoff, idempotency key |
+| Check-then-act / RMW race | Lost update — enforce atomically (`UPDATE items SET stock = stock - $2 WHERE id = $1 AND stock >= $2`) |
+| Postgres Read Committed | Per-statement snapshot; Serializable/Repeatable Read need whole-tx retry on `40001` |
+| N+1 / unbounded `LIMIT` / `Promise.all` | Quantify assumed N ("500 orders → 501 queries"); require pagination and concurrency cap |
+| Event-loop block / leak | Sync crypto/fs, huge `JSON.parse`, backtracking regex; unbounded map/listener/timer |
+| New cache | Missing user/tenant/locale in key = security finding; require invalidation + size bound |
 
-### Severity calibration (scale defined in `AGENTS.md`)
-- `critical`: harm reachable now in the code as submitted (exploitable path, data loss); also an escalation.
-- `high`: wrong results in a core flow, missing authz check, AC `not met`, skipped/weakened test covering an AC, swallowed error that looks like success.
-- Context moves severity: missing authz on `DELETE /accounts/:id` for any signed-in user is `critical`; on a read-only admin page behind a documented network allow list it is `medium`.
-- A pure maintainability finding above `medium` is usually a correctness defect: re-file it there.
+- Edge classes for every changed input: empty/missing, 1 vs max vs max+1, boundary, duplicate/replay, wrong type, long/non-ASCII, out-of-order, midnight/DST, already-exists/deleted, concurrent callers.
+- `EXPLAIN` is read-only; `EXPLAIN ANALYZE` executes (request from `tester`/`implementer`, never production; label predictions until measured).
 
-### Finding format and verdict
-```
-[severity] <defect, not the file>
-Location: <file:line>
-Problem: <what is wrong; introduced here or pre-existing>
-Failure scenario: <smallest input/state -> wrong observable result>
-Recommendation: <smallest fix; no patch, no redesign>
-```
-1. `unable to review`: diff incomplete, files inaccessible, AC missing, or scope beyond evidence.
-2. `changes required`: any open `critical`/`high`, or any AC `not met`; list every blocker.
-3. `approve`: zero `critical`/`high`, every AC verified `met`. An AC `unable to verify` blocks approve unless the coordinator accepts the gap.
-- Questions ("I checked X; could not confirm Y") do not count as findings or block.
+## Maintainability, Tests & Architecture
 
-## Patterns & Pitfalls
-
-### Correctness traps worth a second look
-| Pattern | Check |
-|---|---|
-| `if (count)` / `x \|\| default` | `0`, `""`, `false` are valid; `??` when only null/undefined should default |
-| Money or rates in floats | Integer minor units or decimal type; round once, at the end |
-| Date-only vs date-time parsing | Date-only ISO strings parse as UTC, no-offset date-times as local; DST gaps; "end of day" as 23:59 |
-| IDs above 2^53 - 1 | Precision loss in JS numbers; require strings |
-| `forEach(async …)`, missing `await` | Loop does not wait; failures become unhandled rejections |
-| `fetch` without `res.ok` / timeout | Resolves on HTTP 500; hangs indefinitely |
-| Retry around a non-idempotent write | Duplicated effect; needs cap, backoff, idempotency key |
-| Check-then-act, read-modify-write | State changes between read and write; two callers lose an update |
-| Postgres Read Committed | Each statement sees a new snapshot; Serializable/Repeatable Read need whole-transaction retry on `40001` |
-
-Edge classes to run on every changed input: empty/missing, one vs max vs max+1, boundary, duplicate/replay, wrong type/shape, long/non-ASCII text, out-of-order, midnight/DST, already-exists/deleted, two callers at once.
-
-```sql
--- Bad: read stock, compute in app, write back (two callers both write 4)
--- Good: atomic with the rule inside; treat 0 affected rows as "out of stock"
-UPDATE items SET stock = stock - $2 WHERE id = $1 AND stock >= $2;
-```
-```js
-// Bad: no bound, HTTP errors treated as data
-const body = await (await fetch(url)).json();
-// Good: bounded, status checked, timeout distinguished
-const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
-if (!res.ok) throw new Error(`upstream status ${res.status}`);
-```
-
-### Performance: report only scale-dependent cost
-| Defect | Write this scenario |
-|---|---|
-| N+1 / lazy relation in a loop | "500 orders → 501 queries ≈ 1 s at 2 ms" (state assumed N) |
-| No `LIMIT`/pagination on a growing table | Rows loaded into memory at expected size |
-| Unbounded `Promise.all`, sequential independent awaits | Pool exhaustion or latency × N; ask for a concurrency cap |
-| Blocking work on the event loop | Sync crypto/fs, huge `JSON.parse`, backtracking regex on the request path |
-| New cache | Key lacks user/tenant/locale (data exposure: file as security), no invalidation or size bound |
-| New map, listener, timer, handle | No eviction, removal, or cleanup on the error path |
-- `EXPLAIN` is read-only; `EXPLAIN ANALYZE` executes the statement, so request it (tester/implementer, never production) and label your claim a prediction until measured.
-
-### Maintainability and tests
-- Reportable: misleading name (`getOrCreateCart` called from a GET), comment contradicting code, copies of a business rule that already disagree, mandated lint rule broken. Not reportable: spelling preference, two small look-alike blocks, formatting the project has not adopted.
-- Test smells that cannot fail: asserts only "defined"/"did not throw"; expected value computed by the code under test; `sleep` for async. Run the thought experiment: delete the line or invert the condition, then see if any test notices. Full test-design rules: `testing-engineering`.
-- Behavior changed but no test edited, or a test weakened/skipped to pass: `high` if it covered an AC.
-
-### Architecture fit
-| Situation | Action |
-|---|---|
-| Complies with accepted ADR | One line saying so |
-| Contradicts accepted ADR | Escalate immediately, whatever the severity |
-| Code and doc disagree | Report both locations and ask which is right; never silently pick |
-| New pattern, store, or protocol with no ADR | Docs finding; suggest an ADR (architect owns it) |
-| Superseded ADR | History, not a rule |
-- Reach-ins past a module's public entry, a second write path into a table another module owns, and layer-direction reversals are reportable only when you can name what they break.
+- **Reportable:** misleading names (`getOrCreateCart` on GET), comment contradicting code, diverging duplicate business rules, broken mandated lint rule. **Ignore:** personal style, two small look-alikes, unadopted formatting.
+- **Weak test smells:** asserts only defined/no-throw; expected value computed by SUT; `sleep` for async (`testing-engineering`). Delete the line or invert the condition mentally — if no test fails, flag `high` for an AC.
+- **ADR/doc drift:** complies → 1 line; contradicts accepted ADR → escalate immediately; code vs doc disagree → report both and ask; new pattern without ADR → docs finding; superseded ADR → ignore.
 
 ## Checks
 
-- [ ] Re-reviews re-check each prior blocker and the hunks that changed since, not only the new diff.
-- [ ] Performance and race claims carry assumed N or the two-step interleaving that loses data.
-- [ ] Ambiguous AC are recorded as open questions with the readings the code satisfies, not resolved by guess.
+- [ ] Re-reviews re-check every prior blocker plus changed hunks, not only the new diff.
+- [ ] Performance and race claims state assumed N or the exact interleaving.
+- [ ] Ambiguous AC recorded as open questions with satisfied readings — never guessed.

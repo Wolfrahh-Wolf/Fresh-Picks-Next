@@ -1,6 +1,6 @@
 ---
 name: security-engineering
-description: "Use when threat modeling or auditing high-risk changes: OWASP, auth, API and data security, secrets, dependencies, infrastructure, or CI/CD."
+description: "Use when threat modeling or auditing high-risk changes: OWASP Top 10:2025, ASVS, STRIDE, auth/IDOR, secrets exposure, dependency advisories, containers, or CI/CD pipeline security."
 ---
 
 # Security Engineering

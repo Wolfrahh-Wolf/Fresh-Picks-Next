@@ -1,6 +1,6 @@
 ---
 name: code-review
-description: "Use when reviewing a diff or pull request for correctness, maintainability, performance, architecture fit, and baseline security."
+description: "Use when reviewing code — a diff, commit range, or pull request — including re-review after fixes: correctness, maintainability, performance, architecture fit, baseline security, and approve/changes-required verdicts."
 ---
 
 # Code Review
@@ -33,16 +33,13 @@ Open the single reference; it covers every review dimension.
 
 ## Standards
 
-- Confirm intake before reading code: full diff, acceptance criteria, access to surrounding source, test evidence. Missing any → `unable to review`, naming the gap.
-- Stay read-only: run only read-only inspection commands; never edit, format, commit, or comment on remote PRs without approval.
-- Review in fixed order: correctness, data integrity, security baseline, error handling, compatibility, performance, maintainability, tests, docs.
-- Map every acceptance criterion to code and to a test; mark it `met`, `not met`, or `unable to verify`.
-- A finding needs `file:line`, a smallest-input failure scenario, and the wrong observable result. No scenario → ask a question or drop it.
-- Rate by impact and likelihood; when unsure go one level lower and say what would raise it. Pre-existing issues are listed separately and never block.
-- Report mandated rules and real risks only; project linter config and surrounding conventions beat personal taste.
-- Never `approve` code you could not inspect; state coverage gaps explicitly.
-- Never quote a secret; give location and kind and recommend rotation.
-- Escalate at once: any `critical`, an accepted-ADR contradiction, a design-level defect, or missing context. Flag new dependencies and new input surfaces for approval and audit.
+- Confirm intake before reading code (diff, specs/AC, surrounding source, test evidence). Request missing input **once**; if it stays unavailable and blocks a verdict, return `unable to review` naming the gap.
+- Stay read-only; never edit, format, commit, or comment on remote PRs without approval.
+- Review in fixed order: correctness → data integrity → security baseline → error handling → compatibility → performance → maintainability → tests → docs (finding format, severity, and verdicts follow the `reviewer` agent definition).
+- Map every AC to code and a failing-if-broken test (`met` / `not met` / `unable to verify`). Pre-existing issues are listed separately and never block.
+- Report mandated rules and concrete risks only; project linter and surrounding conventions beat personal taste.
+- Never `approve` code you could not inspect; never quote secrets (give location + kind + recommend rotation).
+- Escalate immediately on any `critical`, accepted-ADR contradiction, design-level defect, or missing context; flag new dependencies/input surfaces for user approval and `security-auditor`.
 
 ## Verification
 
