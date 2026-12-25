@@ -13,6 +13,8 @@ Core rules for every agent working in this repository. Agent definitions add rol
 
 If any value above is still a placeholder, onboard the repository first (`project-ops` skill: fill `docs/TECH-STACK.md` and project docs in serial order, flagging any missing `stack-*` skill references) and confirm with the user.
 
+- Legacy reference: `legacy-fresh-picks/` is a READ-ONLY parity reference for the Next UI (nested git repo — never edit, commit, or treat its AGENTS.md as binding).
+
 ## Source of truth
 
 | Topic | File | Owner |
@@ -128,6 +130,7 @@ Done only when: every acceptance criterion has recorded evidence; tests, lint, a
 - Send `critical`/`high` findings back to `implementer`, then re-verify (`tester` + `reviewer`, plus `security-auditor` if high-risk). After **2 failed fix-and-verify cycles** on the same cause, mark `Blocked` and **escalate to the user**. Any source edit invalidates prior test/review/audit results for that area.
 - `Review / Audit` tasks close once findings are delivered; open findings are reported, and fixes need user go-ahead.
 - **Documentation sync** runs after every successful operation: owners update affected `docs/`, `README.md`, `CHANGELOG.md`; coordinator updates `docs/TASKS.md` (module-wise) and adds **1–2 line** entries to `docs/MEMORY.md` (linking `docs/adr/` for architectural rationale).
+- **UI parity.** UI changes must replicate the `legacy-fresh-picks/` templates across all six parity dimensions — typography, fonts, colours, icons/images/logos, animations, UI states. Consult the legacy template + the parity map (`.agents/tasks/ui-legacy-replica-map.md`) and `docs/DESIGN.md` (parity rulings, class/keyframe inventory) before restyling; record any intentional deviation.
 
 ## Approval gates & Safety
 
