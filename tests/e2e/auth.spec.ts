@@ -58,10 +58,11 @@ test.describe("Auth", () => {
 
     await expect(page).toHaveURL(/\/profile/);
 
-    // The profile page renders an exact "Profile" heading (h2). The
-    // "Edit Profile" heading only exists once edit mode is open.
+    // B5 Option A: the profile page renders the legacy "My Profile"
+    // heading (h3). Substring match: the heading icon's generated glyph
+    // may prefix the accessible name.
     await expect(
-      page.getByRole("heading", { name: "Profile", exact: true })
+      page.getByRole("heading", { name: "My Profile" })
     ).toBeVisible({ timeout: 10_000 });
   });
 
