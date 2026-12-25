@@ -1,0 +1,593 @@
+/**
+ * inventory.module.css — Admin inventory page styles (B7 legacy parity).
+ *
+ * Source: legacy-fresh-picks/templates/admin_inventory.html <style> block
+ * (L13–453), ported verbatim with these adaptations (ADR-0007):
+ *
+ * - D-15: `fadeIn` / `pulse` / `slideInRight` reference the GLOBAL
+ *   @keyframes (globals.css:369/380/391, mirrored in vendored
+ *   public/css/dark-theme.css) by bare name — no local redefinition
+ *   (precedent: cart.module.css:430 `spin`).
+ * - D-12: legacy hex colors tokenized (#fff → var(--text-bright),
+ *   #5bb8ff → var(--accent-light)); legacy-only rgba literals kept
+ *   verbatim with comments.
+ * - Static legacy inline styles (quick-nav strip :466–494, page header
+ *   :503–507, category tag SVG :662, promo header margin :549,
+ *   load-failed color :705) moved to module classes.
+ * - Dead legacy CSS skipped (never referenced by template or JS):
+ *   .inv-cat-badge (:260), .inv-item-meta (:307), .inv-sidebar-cats
+ *   media rule (:446), .inv-cat-section.inv-hidden (:429 — legacy JS
+ *   filtered sections via style.display; this port keeps that mechanism).
+ * - Toast position resolution (fixes the old D-23 comment): the legacy
+ *   DESKTOP base is bottom-RIGHT — #toastContainer (legacy
+ *   static/dark-theme.css:443–451, identical to vendored
+ *   public/css/dark-theme.css:413–421: fixed; bottom/right 1.5rem;
+ *   z-index 9999; flex column; gap 0.5rem). No desktop override needed.
+ *   The 768px rule (legacy :449) is a full-width bottom SPAN
+ *   (bottom/left/right 1rem; z-index 9999) — DESIGN.md:394's "bottom-left
+ *   1rem" describes that MOBILE rule, not a desktop position. Ported
+ *   below scoped under .inv-root: compound (1,1,0) outranks the bare-id
+ *   global (1,0,0); the global sets no !important, so none is needed
+ *   (mirrors cart.module.css:452).
+ * - Responsive 1024/768 blocks ported from legacy :432–453.
+ */
+
+/* ── Two-column page layout (legacy :13–17) ── */
+.inv-root .inv-layout {
+    display: flex;
+    gap: 1.25rem;
+    align-items: flex-start;
+}
+
+/* ── LEFT SIDEBAR (legacy :20–130) ── */
+.inv-root .inv-sidebar {
+    width: 210px;
+    flex-shrink: 0;
+    position: sticky;
+    top: 80px;
+    max-height: calc(100vh - 110px);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-color) transparent;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 0.75rem 0.6rem;
+}
+
+/* Sidebar search */
+.inv-root .inv-sidebar-search-wrap {
+    position: relative;
+    margin-bottom: 0.85rem;
+}
+.inv-root .inv-sidebar-search-icon {
+    position: absolute;
+    left: 0.6rem;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-muted);
+    font-size: 0.78rem;
+    pointer-events: none;
+}
+.inv-root .inv-sidebar-search {
+    width: 100%;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    color: var(--text-primary);
+    font-size: 0.82rem;
+    padding: 0.4rem 0.65rem 0.4rem 1.85rem;
+    outline: none;
+    transition: border-color var(--transition);
+}
+.inv-root .inv-sidebar-search:focus {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px rgba(0, 122, 204, 0.15); /* legacy-only literal — D-12 */
+}
+
+/* Sidebar category label */
+.inv-root .inv-sidebar-label {
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+    padding: 0 0.4rem 0.45rem;
+    text-transform: uppercase;
+}
+
+/* Sidebar category pill buttons */
+.inv-root .inv-sidebar-cat {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    width: 100%;
+    padding: 0.42rem 0.65rem;
+    margin-bottom: 2px;
+    background: transparent;
+    border: none;
+    border-radius: var(--radius);
+    color: var(--text-muted);
+    font-size: 0.83rem;
+    font-weight: 500;
+    cursor: pointer;
+    text-align: left;
+    transition: background var(--transition), color var(--transition);
+}
+.inv-root .inv-sidebar-cat:hover {
+    background: var(--bg-elevated);
+    color: var(--text-primary);
+}
+.inv-root .inv-sidebar-cat.active {
+    background: rgba(0, 122, 204, 0.14); /* legacy-only literal — D-12 */
+    color: var(--accent-hover);
+    font-weight: 600;
+}
+.inv-root .inv-sidebar-cat .inv-scat-icon {
+    font-size: 0.85rem;
+    flex-shrink: 0;
+    opacity: 0.65;
+}
+.inv-root .inv-sidebar-cat.active .inv-scat-icon {
+    opacity: 1;
+    color: var(--accent);
+}
+.inv-root .inv-scat-name {
+    flex: 1;
+}
+.inv-root .inv-scat-count {
+    font-size: 0.68rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 0.1em 0.5em;
+    min-width: 1.4rem;
+    text-align: center;
+    flex-shrink: 0;
+}
+.inv-root .inv-sidebar-cat.active .inv-scat-count {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--text-bright); /* legacy #fff — D-12 */
+}
+
+/* Sidebar divider before promo section */
+.inv-root .inv-sidebar-divider {
+    border: none;
+    border-top: 1px solid var(--border-color);
+    margin: 0.5rem 0.4rem;
+}
+
+/* ── MAIN CONTENT AREA (legacy :133) ── */
+.inv-root .inv-main {
+    flex: 1;
+    min-width: 0;
+}
+
+/* ── Category section headers (legacy :136–192) ── */
+.inv-root .inv-cat-header {
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    width: 100%;
+    padding: 0.6rem 1rem;
+    margin-top: 1rem;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--accent);
+    border-radius: var(--radius-lg);
+    cursor: pointer;
+    user-select: none;
+    transition: background var(--transition), box-shadow var(--transition);
+}
+.inv-root .inv-cat-header:hover {
+    background: var(--bg-surface);
+    /* rgba(0,0,0,0.3) legacy-only literal — D-12 */
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.inv-root .inv-cat-title {
+    flex: 1;
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: var(--text-primary);
+    text-transform: capitalize;
+    letter-spacing: 0.02em;
+}
+.inv-root .inv-cat-count {
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 0.7rem;
+    font-weight: 600;
+    padding: 0.1em 0.55em;
+    border-radius: 10px;
+    min-width: 1.5rem;
+    text-align: center;
+}
+.inv-root .inv-cat-chevron {
+    font-size: 0.85rem;
+    color: var(--accent);
+    transition: transform 0.28s cubic-bezier(0.4, 0, 0.2, 1);
+    flex-shrink: 0;
+}
+.inv-root .inv-cat-chevron.open {
+    transform: rotate(180deg);
+}
+.inv-root .inv-cat-wrap {
+    overflow: hidden;
+    transition: max-height 0.38s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.28s ease;
+    max-height: 0;
+    opacity: 0;
+}
+.inv-root .inv-cat-wrap.expanded {
+    max-height: 9999px;
+    opacity: 1;
+    padding-top: 0.5rem;
+    padding-bottom: 1rem;
+}
+
+/* Category tag SVG icon — legacy inline style (:662) moved to class */
+.inv-root .inv-cat-tag-icon {
+    width: 15px;
+    height: 15px;
+    color: var(--accent);
+    flex-shrink: 0;
+}
+
+/* ── Product card: neutral border default, accent on hover (legacy :195–212) ── */
+.inv-root .inv-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-color) !important;
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    transition: box-shadow var(--transition), transform var(--transition),
+                border-color var(--transition);
+    animation: fadeIn 0.35s ease; /* GLOBAL keyframes (globals.css:369) — D-15 */
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+}
+.inv-root .inv-card:hover {
+    border-color: var(--accent) !important;
+    /* rgba(0,0,0,0.45) legacy-only literal — D-12 */
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+    transform: translateY(-2px);
+}
+.inv-root .inv-card-wrap {
+    position: relative;
+    height: 100%;
+}
+
+/* ── Card image (legacy :215–240) ── */
+.inv-root .inv-card-img-wrap {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    background: var(--bg-elevated);
+    overflow: hidden;
+    position: relative;
+    flex-shrink: 0;
+}
+.inv-root .inv-card-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    transition: transform 0.35s ease;
+}
+.inv-root .inv-card:hover .inv-card-img {
+    transform: scale(1.04);
+}
+.inv-root .inv-img-placeholder {
+    font-size: 3rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+    color: var(--text-muted);
+    background: var(--bg-elevated);
+}
+
+/* Promo/category tag badge on card image (legacy :243–258) */
+.inv-root .promo-badge {
+    position: absolute;
+    top: 0.5rem;
+    right: 0.5rem;
+    background: rgba(0, 122, 204, 0.18); /* legacy-only literal — D-12 */
+    border: 1px solid rgba(0, 122, 204, 0.45); /* legacy-only literal — D-12 */
+    color: var(--accent-light); /* legacy #5bb8ff — D-12 */
+    font-size: 0.62rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    padding: 0.2em 0.55em;
+    border-radius: 4px;
+    text-transform: uppercase;
+    z-index: 1;
+    /* rgba(0,0,0,0.4) legacy-only literal — D-12 */
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+}
+
+/* ── Stock bar (legacy :276–289) ── */
+.inv-root .stock-bar-wrap {
+    padding: 0.45rem 0.85rem 0.3rem;
+    background: var(--bg-surface);
+}
+.inv-root .stock-bar-label {
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.2rem;
+}
+.inv-root .stock-bar-track {
+    height: 5px;
+    background: var(--bg-elevated);
+    border-radius: 3px;
+    overflow: hidden;
+}
+.inv-root .stock-bar-fill {
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent);
+    transition: width 0.4s ease, background 0.3s ease;
+}
+.inv-root .stock-bar-fill.low-stock {
+    background: var(--danger);
+}
+
+/* ── Card body (legacy :292–321, minus dead .inv-item-meta) ── */
+.inv-root .inv-card-body {
+    padding: 0.8rem 0.85rem 0.85rem;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+}
+.inv-root .inv-item-name {
+    font-weight: 600;
+    font-size: 0.93rem;
+    color: var(--text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-bottom: 0.1rem;
+}
+.inv-root .inv-item-category {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+}
+.inv-root .inv-id-badge {
+    font-family: var(--font-mono);
+    font-size: 0.7rem;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+}
+
+/* ── Field rows (price / stock / validity inputs) (legacy :324–355) ── */
+.inv-root .field-row {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    margin-bottom: 0.45rem;
+}
+.inv-root .field-row label {
+    font-size: 0.68rem;
+    color: var(--text-muted);
+    width: 48px;
+    flex-shrink: 0;
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+.inv-root .field-input {
+    flex: 1;
+    background: var(--bg-elevated) !important;
+    border: 1px solid var(--border-color) !important;
+    color: var(--text-primary) !important;
+    border-radius: var(--radius) !important;
+    font-size: 0.83rem;
+    padding: 0.28rem 0.5rem;
+    transition: border-color var(--transition);
+    min-width: 0;
+}
+.inv-root .field-input:focus {
+    border-color: var(--accent) !important;
+    outline: none;
+    box-shadow: 0 0 0 2px rgba(0, 122, 204, 0.18) !important; /* legacy-only literal — D-12 */
+}
+.inv-root .field-input[readonly] {
+    opacity: 0.5;
+    cursor: default;
+}
+.inv-root .field-unit {
+    font-size: 0.72rem;
+    color: var(--text-muted);
+    flex-shrink: 0;
+}
+
+/* ── Validity quick-select buttons (legacy :358–376) ── */
+.inv-root .validity-btns {
+    display: flex;
+    gap: 0.3rem;
+    margin-bottom: 0.5rem;
+}
+.inv-root .validity-btn {
+    flex: 1;
+    font-size: 0.73rem;
+    padding: 0.22rem 0;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all var(--transition);
+}
+.inv-root .validity-btn:hover {
+    border-color: var(--accent);
+    color: var(--accent-hover);
+}
+.inv-root .validity-btn.active {
+    background: rgba(0, 122, 204, 0.15); /* legacy-only literal — D-12 */
+    border-color: var(--accent);
+    color: var(--accent-hover);
+    font-weight: 600;
+}
+
+/* ── Refill button (legacy :379–396) ── */
+.inv-root .btn-refill {
+    width: 100%;
+    font-size: 0.8rem;
+    padding: 0.38rem;
+    background: rgba(0, 122, 204, 0.1); /* legacy-only literal — D-12 */
+    border: 1px solid var(--accent);
+    color: var(--accent-hover);
+    border-radius: var(--radius);
+    cursor: pointer;
+    transition: all var(--transition);
+    font-weight: 600;
+    margin-top: auto;
+}
+.inv-root .btn-refill:hover {
+    background: var(--accent);
+    color: var(--text-bright); /* legacy #fff — D-12 */
+    /* rgba(0,122,204,0.35) legacy-only literal — D-12 */
+    box-shadow: 0 3px 10px rgba(0, 122, 204, 0.35);
+}
+/* Transient +5 Kg highlight — legacy doRefill inline styles (:1050–1058) */
+.inv-root .btn-refill.flashing {
+    background: var(--accent);
+    color: var(--text-bright);
+}
+
+/* ── Saving indicator dot (legacy :399–407) ── */
+.inv-root .saving-dot {
+    display: inline-block;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 0.8s infinite alternate; /* GLOBAL keyframes (globals.css:380) — D-15 */
+    margin-left: 0.3rem;
+    vertical-align: middle;
+}
+
+/* ── Toast notifications (legacy :410–426) ── */
+.inv-root .fp-toast {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.65rem 1rem;
+    border-radius: var(--radius);
+    background: var(--bg-surface);
+    border: 1px solid var(--border-color);
+    border-left: 3px solid var(--border-color);
+    /* rgba(0,0,0,0.5) legacy-only literal — D-12 */
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+    font-size: 0.84rem;
+    color: var(--text-primary);
+    animation: slideInRight 0.25s ease; /* GLOBAL keyframes (globals.css:391) — D-15 */
+    min-width: 220px;
+}
+.inv-root .fp-toast.success {
+    border-left-color: var(--success);
+    color: var(--success);
+}
+.inv-root .fp-toast.error {
+    border-left-color: var(--danger);
+    color: var(--danger);
+}
+/* Fade-out state — legacy showToast inline opacity/transition (:1174–1176) */
+.inv-root .fp-toast.fading {
+    opacity: 0;
+    transition: opacity 0.3s;
+}
+
+/* ── Admin quick-nav strip (legacy inline styles :466–494 → classes) ── */
+.inv-root .inv-quick-nav {
+    border-color: var(--border-color) !important;
+}
+.inv-root .inv-quick-link {
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-color);
+    color: var(--text-muted);
+    font-size: 0.8rem;
+}
+.inv-root .inv-quick-active {
+    background: rgba(0, 122, 204, 0.12); /* legacy-only literal — D-12 */
+    border: 1px solid var(--accent);
+    color: var(--accent-light);
+    font-size: 0.8rem;
+    cursor: default;
+}
+.inv-root .inv-logout-link {
+    font-size: 0.8rem;
+    color: var(--danger) !important;
+}
+
+/* ── Page header (legacy inline :503–507 → classes) ── */
+.inv-root .inv-page-subtitle {
+    font-size: 0.82rem;
+}
+.inv-root .inv-page-timestamp {
+    font-size: 0.78rem;
+}
+
+/* Promo section header top margin — legacy inline (:549) */
+.inv-root :global(#promoSectionHeader) {
+    margin-top: 2rem;
+}
+
+/* Load-failed empty state — legacy inline color (:705) */
+.inv-root .inv-load-error {
+    color: var(--danger);
+}
+
+/* ── Responsive: Tablet (legacy :432–435) ── */
+@media (max-width: 1024px) {
+    .inv-root .inv-sidebar {
+        width: 175px;
+    }
+    .inv-root .inv-layout {
+        gap: 0.85rem;
+    }
+}
+
+/* ── Responsive: Mobile (legacy :438–453; dead .inv-sidebar-cats dropped) ── */
+@media (max-width: 768px) {
+    .inv-root .inv-layout {
+        flex-direction: column;
+    }
+    .inv-root .inv-sidebar {
+        width: 100%;
+        position: static;
+        max-height: none;
+        overflow-y: visible;
+    }
+    .inv-root .inv-sidebar-cat {
+        width: auto;
+        padding: 0.3rem 0.6rem;
+        font-size: 0.78rem;
+    }
+    .inv-root:global(.container-fluid.px-4) {
+        padding-left: 0.5rem !important;
+        padding-right: 0.5rem !important;
+    }
+    /* Bottom span (DESIGN.md:394 "bottom-left" = this MOBILE rule) — see
+       header note; compound (1,1,0) beats the bare-id global without
+       !important (global sets none). */
+    .inv-root :global(#toastContainer) {
+        position: fixed;
+        bottom: 1rem;
+        left: 1rem;
+        right: 1rem;
+        z-index: 9999;
+    }
+    .inv-root .fp-toast {
+        min-width: 0;
+        width: 100%;
+    }
+    .inv-root .field-row label {
+        width: 40px;
+    }
+    .inv-root :global(.section-header) {
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+}
