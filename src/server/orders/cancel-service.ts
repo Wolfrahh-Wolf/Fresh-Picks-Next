@@ -6,7 +6,7 @@
  * Order-Placed-only guard. Business logic lives here so it is testable
  * without HTTP (ADR-0002 `src/server/` convention; PD-3).
  *
- * Skeleton lands in Step 1. Step 3 adds the transactional cancel + stock
+ * Skeleton lands in Step 1; Step 3 adds the transactional cancel + stock
  * restore on top of these guards — T014 requires the verify route to
  * RE-CHECK status + ownership at verify time, which this loader provides.
  */
@@ -113,4 +113,87 @@ export async function loadCancelableOrder(
   }));
 
   return { ok: true, data: { order, items } };
+}
+
+// ── Transactional cancel + stock restore (Step 3 — T014/N25/FR-021) ─────────
+
+/**
+ * Internal sentinel: the exactly-once status guard matched 0 rows because
+ * a concurrent request already cancelled the order. Thrown INSIDE the
+ * transaction so postgres.js rolls it back, then caught outside begin()
+ * and mapped to a result the route turns into the contract 400.
+ */
+class CancelRaceError extends Error {
+  constructor() {
+    super("cancel_order_race");
+    this.name = "CancelRaceError";
+  }
+}
+
+/**
+ * Commit outcome of cancelOrderWithStockRestore:
+ * - ok: the transaction committed (status flipped, stock restored)
+ * - already_cancelled: the N25 exactly-once guard found the order already
+ *   cancelled by a concurrent request; the transaction rolled back.
+ */
+export type CancelCommitResult =
+  | { ok: true }
+  | { ok: false; reason: "already_cancelled" };
+
+/**
+ * Cancel the order and restore its stock in ONE transaction (AC-3.14):
+ *
+ * 1. Status flip guarded by `status = 'Order Placed'` — the N25 exactly-once
+ *    protection. A concurrent cancel makes the guard match 0 rows; the
+ *    transaction rolls back and the caller gets `already_cancelled`.
+ *    postgres.js affected rows come from Result.count (`?? 0` keeps the
+ *    check fail-closed — checkout verify L341-350 precedent).
+ * 2. Stock restore — exact inverse of the checkout decrement (checkout
+ *    L294-298 freebies / L334-351 products; webhook restore L107-122):
+ *    free items → free_items.stock_g by vf_id; non-free "V*" items →
+ *    products.stock_g by veg_id. Items matching neither stock table are
+ *    skipped, mirroring the webhook's branch structure.
+ *
+ * The items are those loaded by loadCancelableOrder's guard (order_items
+ * are immutable after checkout, so the pre-transaction read is safe).
+ */
+export async function cancelOrderWithStockRestore(
+  orderId: string,
+  items: CancelOrderItem[]
+): Promise<CancelCommitResult> {
+  try {
+    await pool.begin(async (tx) => {
+      const statusResult = await tx`
+        UPDATE orders
+        SET status = 'Cancelled'
+        WHERE order_id = ${orderId} AND status = 'Order Placed'
+      `;
+
+      const affected = statusResult.count ?? 0;
+      if (affected !== 1) {
+        throw new CancelRaceError();
+      }
+
+      for (const item of items) {
+        if (item.is_free && item.item_id.startsWith("VF")) {
+          await tx`
+            UPDATE free_items SET stock_g = stock_g + ${item.qty_g}
+            WHERE vf_id = ${item.item_id}
+          `;
+        } else if (!item.is_free && item.item_id.startsWith("V")) {
+          await tx`
+            UPDATE products SET stock_g = stock_g + ${item.qty_g}
+            WHERE veg_id = ${item.item_id}
+          `;
+        }
+      }
+    });
+
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof CancelRaceError) {
+      return { ok: false, reason: "already_cancelled" };
+    }
+    throw err;
+  }
 }
