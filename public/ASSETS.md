@@ -1,6 +1,6 @@
 # Static Asset Inventory (`public/`)
 
-This directory holds the site's static assets. It was copied 1:1 (byte-identical, structure preserved) from the legacy Flask app's `static/` folder (`legacy-fresh-picks/static/`) during the Flask → Next.js migration. In Next.js, everything under `public/` is served at the site root, so legacy paths such as `/css/dark-theme.css`, `/js/ui-helpers.js`, and `/product_images/V1001.jpeg` keep working unchanged.
+This directory holds the site's static assets. It was copied 1:1 (byte-identical, structure preserved) from the legacy Flask app's `static/` folder (`legacy-fresh-picks/static/`) during the Flask → Next.js migration. In Next.js, everything under `public/` is served at the site root, so legacy paths such as `/css/dark-theme.css`, `/icons/icon_gift.png`, and `/product_images/V1001.jpeg` keep working unchanged. (The legacy `js/ui-helpers.js` + `js/receipt.js` scripts were removed as dead code — zero references in the Next app; UI helpers live in React components, receipts are server-generated PDFs per ADR-0002.)
 
 Purpose notes are inferred from file names and known legacy usage; they are factual but not verified against every call site.
 
@@ -40,13 +40,6 @@ Purpose notes are inferred from file names and known legacy usage; they are fact
 | File | Size (bytes) | Purpose |
 |---|---:|---|
 | `logo.png` | 1,630 | Site logo |
-
-## `js/`
-
-| File | Size (bytes) | Purpose |
-|---|---:|---|
-| `ui-helpers.js` | 7,398 | Legacy frontend UI helper scripts |
-| `receipt.js` | 31,247 | Legacy PDF receipt engine (client-side) |
 
 ## `product_images/`
 
@@ -135,9 +128,8 @@ Purpose notes are inferred from file names and known legacy usage; they are fact
 | `fonts/` | 2 |
 | `icons/` | 6 |
 | `images/` | 1 |
-| `js/` | 2 |
 | `product_images/` | 50 |
 | `screenshots/` | 10 |
-| **Total** | **74** |
+| **Total** | **72** |
 
-**Total: 74 files, 17,230,183 bytes** (this file, `ASSETS.md`, is not counted above — it was added after the copy).
+**Total: 72 files, 17,191,538 bytes** (this file, `ASSETS.md`, is not counted above — it was added after the copy).

@@ -31,13 +31,15 @@ export default function RootLayout({
         {/* Custom dark theme */}
         {/* eslint-disable-next-line @next/next/no-css-tags */}
         <link rel="stylesheet" href="/css/dark-theme.css" />
-        {/* Favicon */}
+        {/* Favicon — ?v= cache-bust replicates legacy config.FAVICON_VERSION
+            (legacy-fresh-picks/app/config.py:51, default "2"; consumed at
+            base.html:21-22). D-17. */}
         <link
           rel="icon"
           type="image/svg+xml"
-          href="/favicon.svg"
+          href="/favicon.svg?v=2"
         />
-        <link rel="icon" href="/favicon.ico" />
+        <link rel="icon" href="/favicon.ico?v=2" />
       </head>
       <body>
         <a href="#main-content" className="skip-link">
