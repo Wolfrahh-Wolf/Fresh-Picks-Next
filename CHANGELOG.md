@@ -55,6 +55,7 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Version
 - **Freebie trigger default** — `getFreebieTriggerAmount()` default corrected 5000 → 500 per user ruling (2026-12-24): docs (PRD FR-018/A4/D2, ARCHITECTURE, DB, DEPLOYMENT) and all other trigger readers already specify ₹500 — unit-test default assertions aligned (2026-12-24)
 - **users.email uniqueness** — `users.email` now carries a `UNIQUE` constraint (migration `0001_warm_xavin` swaps `ix_users_email` → `uq_users_email`), closing duplicate-email registration (2026-12-24)
 - **E2E global teardown** — FK-safe cleanup order (cart_items → order_items → orders → users, scoped to the test user) so leftover cart rows no longer FK-block the users-delete between runs (2026-12-24)
+- **Landing page styles ported (UI-replica B1, D-1/D-24)** — legacy `index.html` per-template style block (~26 `lp-*` classes + `lp-float`/`lp-bounce` keyframes + eng-card accent variants + 1024/768 responsive rules) ported 1:1 into the first CSS module `src/app/page.module.css` (ADR-0007 layer 4; convention-setter) — hero/features/engineering sections had been rendering unstyled; user-portal icon entity corrected from U+1F6F4 (scooter) to U+1F6D2 (cart) matching legacy `index.html:503` (2026-12-25)
 
 ### Security
 

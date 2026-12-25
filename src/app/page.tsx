@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import styles from "./page.module.css";
 
 /**
  * S1 — Landing page (index.html replica).
@@ -15,24 +16,24 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════════
          HERO
          ═══════════════════════════════════════════════════════ */}
-      <div className="lp-hero">
+      <div className={styles["lp-hero"]}>
         <i
-          className="bi bi-basket3-fill lp-logo"
+          className={`bi bi-basket3-fill ${styles["lp-logo"]}`}
           aria-hidden="true"
         ></i>
-        <h1 className="lp-title">
-          <span className="lp-title-accent">Fresh</span> Picks
+        <h1 className={styles["lp-title"]}>
+          <span className={styles["lp-title-accent"]}>Fresh</span> Picks
         </h1>
-        <p className="lp-tagline">
+        <p className={styles["lp-tagline"]}>
           Your neighbourhood grocery store, now online.<br />
           Fresh produce, fast delivery.
         </p>
-        <div className="lp-cta-row">
-          <Link href="#portals" className="lp-btn-primary">
+        <div className={styles["lp-cta-row"]}>
+          <Link href="#portals" className={styles["lp-btn-primary"]}>
             <i className="bi bi-rocket-takeoff"></i>Get Started
           </Link>
         </div>
-        <Link href="#portals" className="lp-scroll-hint" aria-hidden="true">
+        <Link href="#portals" className={styles["lp-scroll-hint"]} aria-hidden="true">
           <i className="bi bi-chevron-double-down"></i>
         </Link>
       </div>
@@ -40,8 +41,8 @@ export default function HomePage() {
       {/* ═══════════════════════════════════════════════════════
          PORTAL CARDS
          ═══════════════════════════════════════════════════════ */}
-      <div className="lp-portals" id="portals">
-        <p className="lp-portals-label">
+      <div className={styles["lp-portals"]} id="portals">
+        <p className={styles["lp-portals-label"]}>
           Choose your portal to continue
         </p>
 
@@ -49,14 +50,14 @@ export default function HomePage() {
         <div className="row justify-content-center mb-4">
           <div className="col-md-10 col-lg-8">
             <div
-              className="lp-eng-card"
+              className={styles["lp-eng-card"]}
               style={{ padding: "1.25rem 1.5rem" }}
             >
-              <i className="bi bi-key lp-eng-card-bg-icon"></i>
-              <div className="lp-eng-card-inner">
-                <div className="lp-eng-card-header mb-3">
+              <i className={`bi bi-key ${styles["lp-eng-card-bg-icon"]}`}></i>
+              <div className={styles["lp-eng-card-inner"]}>
+                <div className={`${styles["lp-eng-card-header"]} mb-3`}>
                   <i className="bi bi-key-fill"></i>
-                  <h3 className="lp-eng-card-title">
+                  <h3 className={styles["lp-eng-card-title"]}>
                     Quick Demo Access
                   </h3>
                   <span
@@ -238,7 +239,7 @@ export default function HomePage() {
               }}
             >
               <div className="card-body">
-                <span className="portal-icon">&#128756;</span>
+                <span className="portal-icon">&#128722;</span>
                 <h3 className="card-title">User Portal</h3>
                 <p className="card-text mb-3">
                   Browse fresh produce, manage your orders,
@@ -274,25 +275,25 @@ export default function HomePage() {
         </div>
       </div>
 
-      <hr className="lp-divider" />
+      <hr className={styles["lp-divider"]} />
 
       {/* ═══════════════════════════════════════════════════════
          APPLICATION FEATURES
          ═══════════════════════════════════════════════════════ */}
-      <div className="lp-section">
-        <h2 className="lp-section-title">
+      <div className={styles["lp-section"]}>
+        <h2 className={styles["lp-section-title"]}>
           <i className="bi bi-window-stack"></i>
           Application Features
         </h2>
 
-        <h4 className="lp-subsection-title">User Features</h4>
-        <div className="lp-grid">
+        <h4 className={styles["lp-subsection-title"]}>User Features</h4>
+        <div className={styles["lp-grid"]}>
           <Link
             href="/register"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-person-plus"></i>
             </span>
             <h4>Register</h4>
@@ -300,17 +301,17 @@ export default function HomePage() {
           </Link>
           <Link
             href="/dashboard"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-house-door"></i>
             </span>
             <h4>User Dash</h4>
             <p>Customer dashboard</p>
           </Link>
-          <Link href="/shop" className="lp-feat-card" target="_blank">
-            <span className="lp-feat-icon">
+          <Link href="/shop" className={styles["lp-feat-card"]} target="_blank">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-cart3"></i>
             </span>
             <h4>Shop</h4>
@@ -318,10 +319,10 @@ export default function HomePage() {
           </Link>
           <Link
             href="/orders"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-bag-check"></i>
             </span>
             <h4>My Orders</h4>
@@ -329,10 +330,10 @@ export default function HomePage() {
           </Link>
           <Link
             href="/profile"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-person-badge"></i>
             </span>
             <h4>Profile</h4>
@@ -340,16 +341,16 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <h4 className="lp-subsection-title">
+        <h4 className={styles["lp-subsection-title"]}>
           Administrative Controls
         </h4>
-        <div className="lp-grid">
+        <div className={styles["lp-grid"]}>
           <Link
             href="/admin/dashboard"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-speedometer2"></i>
             </span>
             <h4>Admin Dash</h4>
@@ -357,10 +358,10 @@ export default function HomePage() {
           </Link>
           <Link
             href="/admin/inventory"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-box-seam"></i>
             </span>
             <h4>Inventory</h4>
@@ -368,10 +369,10 @@ export default function HomePage() {
           </Link>
           <Link
             href="/admin/orders"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-receipt"></i>
             </span>
             <h4>Admin Orders</h4>
@@ -379,10 +380,10 @@ export default function HomePage() {
           </Link>
           <Link
             href="/admin/users"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-people"></i>
             </span>
             <h4>Users List</h4>
@@ -390,10 +391,10 @@ export default function HomePage() {
           </Link>
           <Link
             href="/admin/analytics"
-            className="lp-feat-card"
+            className={styles["lp-feat-card"]}
             target="_blank"
           >
-            <span className="lp-feat-icon">
+            <span className={styles["lp-feat-icon"]}>
               <i className="bi bi-bar-chart-line"></i>
             </span>
             <h4>Analytics</h4>
@@ -402,33 +403,33 @@ export default function HomePage() {
         </div>
       </div>
 
-      <hr className="lp-divider" />
+      <hr className={styles["lp-divider"]} />
 
       {/* ═══════════════════════════════════════════════════════
          ALGORITHMIC CORE
          ═══════════════════════════════════════════════════════ */}
-      <div className="lp-section">
-        <h2 className="lp-section-title">
+      <div className={styles["lp-section"]}>
+        <h2 className={styles["lp-section-title"]}>
           <i className="bi bi-diagram-3-fill"></i>
           Algorithmic Core
         </h2>
-        <h4 className="lp-subsection-title">Dispatch &amp; Routing</h4>
+        <h4 className={styles["lp-subsection-title"]}>Dispatch &amp; Routing</h4>
         <div
-          className="lp-grid"
+          className={styles["lp-grid"]}
           style={{
             gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
           }}
         >
-          <div className="lp-eng-card">
-            <i className="bi bi-diagram-2 lp-eng-card-bg-icon"></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+          <div className={styles["lp-eng-card"]}>
+            <i className={`bi bi-diagram-2 ${styles["lp-eng-card-bg-icon"]}`}></i>
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-diagram-2"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Min-Heap Priority Queue
                 </h3>
               </div>
-              <div className="lp-eng-badge">
+              <div className={styles["lp-eng-badge"]}>
                 Priority-Based Sorting
               </div>
               <p>
@@ -440,16 +441,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
-            <i className="bi bi-arrow-repeat lp-eng-card-bg-icon"></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+          <div className={styles["lp-eng-card"]}>
+            <i className={`bi bi-arrow-repeat ${styles["lp-eng-card-bg-icon"]}`}></i>
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-arrow-repeat"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Round-Robin Assignment
                 </h3>
               </div>
-              <div className="lp-eng-badge">Round-Robin</div>
+              <div className={styles["lp-eng-badge"]}>Round-Robin</div>
               <p>
                 Cycles through available delivery agents one by one,
                 ensuring every agent gets an equal share of orders.
@@ -460,36 +461,36 @@ export default function HomePage() {
         </div>
       </div>
 
-      <hr className="lp-divider" />
+      <hr className={styles["lp-divider"]} />
 
       {/* ═══════════════════════════════════════════════════════
          CLOUD INFRASTRUCTURE & STACK
          ═══════════════════════════════════════════════════════ */}
-      <div className="lp-section">
-        <h2 className="lp-section-title">
+      <div className={styles["lp-section"]}>
+        <h2 className={styles["lp-section-title"]}>
           <i className="bi bi-cloud-fill"></i>
           Cloud Infrastructure &amp; Stack
         </h2>
-        <h4 className="lp-subsection-title">
+        <h4 className={styles["lp-subsection-title"]}>
           Production Deployment
         </h4>
         <div
-          className="lp-grid"
+          className={styles["lp-grid"]}
           style={{
             gridTemplateColumns:
               "repeat(auto-fit, minmax(240px, 1fr))",
           }}
         >
-          <div className="lp-eng-card">
-            <i className="bi bi-server lp-eng-card-bg-icon"></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+          <div className={styles["lp-eng-card"]}>
+            <i className={`bi bi-server ${styles["lp-eng-card-bg-icon"]}`}></i>
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-cpu-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Next.js · TypeScript
                 </h3>
               </div>
-              <div className="lp-eng-badge">
+              <div className={styles["lp-eng-badge"]}>
                 Full-Stack Framework
               </div>
               <p>
@@ -500,16 +501,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
-            <i className="bi bi-database lp-eng-card-bg-icon"></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+          <div className={styles["lp-eng-card"]}>
+            <i className={`bi bi-database ${styles["lp-eng-card-bg-icon"]}`}></i>
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-database-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   PostgreSQL · Drizzle ORM
                 </h3>
               </div>
-              <div className="lp-eng-badge">Cloud RDBMS</div>
+              <div className={styles["lp-eng-badge"]}>Cloud RDBMS</div>
               <p>
                 Relational database. Stores users, orders, inventory,
                 and transactions — queried via Drizzle ORM with
@@ -518,16 +519,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
-            <i className="bi bi-cloud-upload lp-eng-card-bg-icon"></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+          <div className={styles["lp-eng-card"]}>
+            <i className={`bi bi-cloud-upload ${styles["lp-eng-card-bg-icon"]}`}></i>
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-cloud-arrow-up-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Docker Compose
                 </h3>
               </div>
-              <div className="lp-eng-badge">
+              <div className={styles["lp-eng-badge"]}>
                 Container Orchestration
               </div>
               <p>
@@ -538,16 +539,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
-            <i className="bi bi-send lp-eng-card-bg-icon"></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+          <div className={styles["lp-eng-card"]}>
+            <i className={`bi bi-send ${styles["lp-eng-card-bg-icon"]}`}></i>
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-send-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Resend / SMTP
                 </h3>
               </div>
-              <div className="lp-eng-badge">
+              <div className={styles["lp-eng-badge"]}>
                 Transactional Email
               </div>
               <p>
@@ -560,37 +561,37 @@ export default function HomePage() {
         </div>
       </div>
 
-      <hr className="lp-divider" />
+      <hr className={styles["lp-divider"]} />
 
       {/* ═══════════════════════════════════════════════════════
          ENGINEERING EXCELLENCE
          ═══════════════════════════════════════════════════════ */}
-      <div className="lp-section">
-        <h2 className="lp-section-title">
+      <div className={styles["lp-section"]}>
+        <h2 className={styles["lp-section-title"]}>
           <i className="bi bi-cpu-fill"></i>
           Engineering Excellence
         </h2>
 
-        <h4 className="lp-subsection-title">Security Layer</h4>
+        <h4 className={styles["lp-subsection-title"]}>Security Layer</h4>
         <div
-          className="lp-grid"
+          className={styles["lp-grid"]}
           style={{
             gridTemplateColumns:
               "repeat(auto-fit, minmax(280px, 1fr))",
           }}
         >
-          <div className="lp-eng-card">
+          <div className={styles["lp-eng-card"]}>
             <i
-              className="bi bi-incognito lp-eng-card-bg-icon"
+              className={`bi bi-incognito ${styles["lp-eng-card-bg-icon"]}`}
             ></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-incognito"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Password Hashing
                 </h3>
               </div>
-              <div className="lp-eng-badge">bcrypt</div>
+              <div className={styles["lp-eng-badge"]}>bcrypt</div>
               <p>
                 Passwords are hashed with bcrypt using NAPI prebuilt
                 binaries before being written to the database,
@@ -599,16 +600,16 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
-            <i className="bi bi-key lp-eng-card-bg-icon"></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+          <div className={styles["lp-eng-card"]}>
+            <i className={`bi bi-key ${styles["lp-eng-card-bg-icon"]}`}></i>
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-key-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   OTP Verification
                 </h3>
               </div>
-              <div className="lp-eng-badge">
+              <div className={styles["lp-eng-badge"]}>
                 Time-To-Live Logic
               </div>
               <p>
@@ -621,28 +622,28 @@ export default function HomePage() {
           </div>
         </div>
 
-        <h4 className="lp-subsection-title">
+        <h4 className={styles["lp-subsection-title"]}>
           Automated Mailing &amp; Integrations
         </h4>
         <div
-          className="lp-grid"
+          className={styles["lp-grid"]}
           style={{
             gridTemplateColumns:
               "repeat(auto-fit, minmax(240px, 1fr))",
           }}
         >
-          <div className="lp-eng-card">
+          <div className={styles["lp-eng-card"]}>
             <i
-              className="bi bi-envelope-paper lp-eng-card-bg-icon"
+              className={`bi bi-envelope-paper ${styles["lp-eng-card-bg-icon"]}`}
             ></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-envelope-paper-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Receipt Dispatch
                 </h3>
               </div>
-              <div className="lp-eng-badge">SMTP / Resend</div>
+              <div className={styles["lp-eng-badge"]}>SMTP / Resend</div>
               <p>
                 Instantly packages the generated PDF invoice and
                 emails it directly to the customer&apos;s inbox upon a
@@ -651,18 +652,18 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
+          <div className={styles["lp-eng-card"]}>
             <i
-              className="bi bi-envelope-check lp-eng-card-bg-icon"
+              className={`bi bi-envelope-check ${styles["lp-eng-card-bg-icon"]}`}
             ></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-envelope-check-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   OTP Dispatch
                 </h3>
               </div>
-              <div className="lp-eng-badge">SMTP / Resend API</div>
+              <div className={styles["lp-eng-badge"]}>SMTP / Resend API</div>
               <p>
                 OTP codes for registration, password changes, and
                 cancellations are instantly composed and relayed to
@@ -671,18 +672,18 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
+          <div className={styles["lp-eng-card"]}>
             <i
-              className="bi bi-credit-card lp-eng-card-bg-icon"
+              className={`bi bi-credit-card ${styles["lp-eng-card-bg-icon"]}`}
             ></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-credit-card-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Payment Gateway
                 </h3>
               </div>
-              <div className="lp-eng-badge">
+              <div className={styles["lp-eng-badge"]}>
                 Razorpay · HMAC-SHA256
               </div>
               <p>
@@ -694,18 +695,18 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="lp-eng-card">
+          <div className={styles["lp-eng-card"]}>
             <i
-              className="bi bi-file-earmark-pdf lp-eng-card-bg-icon"
+              className={`bi bi-file-earmark-pdf ${styles["lp-eng-card-bg-icon"]}`}
             ></i>
-            <div className="lp-eng-card-inner">
-              <div className="lp-eng-card-header">
+            <div className={styles["lp-eng-card-inner"]}>
+              <div className={styles["lp-eng-card-header"]}>
                 <i className="bi bi-file-earmark-pdf-fill"></i>
-                <h3 className="lp-eng-card-title">
+                <h3 className={styles["lp-eng-card-title"]}>
                   Dynamic Receipts
                 </h3>
               </div>
-              <div className="lp-eng-badge">
+              <div className={styles["lp-eng-badge"]}>
                 pdfkit · Node.js
               </div>
               <p>
@@ -720,7 +721,7 @@ export default function HomePage() {
       </div>
 
       {/* ── Register nudge at the very bottom ── */}
-      <div className="lp-register-nudge">
+      <div className={styles["lp-register-nudge"]}>
         <p>New to Fresh Picks?</p>
         <Link href="/register" className="btn btn-primary btn-lg px-5">
           <i className="bi bi-person-plus me-2"></i>

@@ -1,0 +1,365 @@
+/**
+ * Landing page styles — 1:1 port of the legacy per-template style block
+ * (legacy-fresh-picks/templates/index.html:8-363), ADR-0007 layer 4
+ * (first CSS module — convention-setter; DESIGN.md "ported 1:1").
+ *
+ * Conventions recorded for the families that follow:
+ * - Class names are module-scoped. No E2E test or external code references
+ *   any lp-* class (verified 2026-12-25: zero matches outside page.tsx),
+ *   so no :global() wrappers are needed here; page.tsx consumes them via
+ *   the styles object (Next.js exports locals "asIs" — bracket access).
+ * - Bootstrap utility/icon classes and IDs stay global (ADR-0007 layers 1/4).
+ * - Token mapping: legacy `--bg-main` → canonical `--bg-primary`
+ *   (identical #1e1e1e; B0 token consolidation, same rewrite as
+ *   public/css/dark-theme.css).
+ * - `#e67e22` / `#8b5cf6` are legacy literal accent colours, kept verbatim
+ *   per the ADR-0007 grep-audit allowance (recorded legacy literals).
+ * - `.portal-card` rules are NOT ported here — they stay global in
+ *   src/app/globals.css (task B1: portal-card structure untouched).
+ * - Rules the legacy template defined but never applied in its content
+ *   (.lp-btn-ghost, .accent-* variants, .lp-portal-card) are ported 1:1
+ *   and remain inert — zero visual delta, full block fidelity.
+ */
+
+/* ── Hero ─────────────────────────────────────────────────────────── */
+.lp-hero {
+  min-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 4rem 1rem 3rem;
+  position: relative;
+}
+
+.lp-hero > * { position: relative; z-index: 1; }
+
+.lp-logo {
+  font-size: 5.5rem;
+  color: var(--accent);
+  margin-bottom: 1.25rem;
+  animation: lp-float 3.5s ease-in-out infinite;
+  display: block;
+}
+
+@keyframes lp-float {
+  0%, 100% { transform: translateY(0); }
+  50%       { transform: translateY(-12px); }
+}
+
+.lp-title {
+  font-size: 3.8rem;
+  font-weight: 800;
+  letter-spacing: -1.5px;
+  color: var(--text-bright);
+  margin-bottom: 0;
+  line-height: 1.05;
+}
+
+.lp-title-accent {
+  background: linear-gradient(110deg, var(--accent) 0%, var(--accent-light) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.lp-tagline {
+  font-size: 1.15rem;
+  color: var(--text-muted);
+  max-width: 580px;
+  margin: 1.5rem auto 2.75rem;
+  line-height: 1.7;
+}
+
+.lp-tagline strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.lp-cta-row {
+  display: flex;
+  gap: 1rem;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+
+.lp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.55rem;
+  background: var(--accent);
+  color: #fff;
+  font-size: 1.05rem;
+  font-weight: 600;
+  padding: 0.82rem 2.2rem;
+  border-radius: var(--radius-lg);
+  border: 2px solid transparent;
+  text-decoration: none;
+  transition: all 0.22s ease;
+  box-shadow: 0 4px 20px rgba(0,122,204,0.3);
+}
+.lp-btn-primary:hover {
+  background: var(--accent-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 28px rgba(0,122,204,0.42);
+  color: #fff;
+  text-decoration: none;
+}
+
+/* Defined in the legacy template, never applied in its content — inert
+   (ported 1:1, see header note). */
+.lp-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+  padding: 0.82rem 1.6rem;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  text-decoration: none;
+  transition: all 0.22s ease;
+}
+.lp-btn-ghost:hover {
+  border-color: var(--accent);
+  color: var(--accent-hover);
+  text-decoration: none;
+}
+
+/* ── Scroll chevron ──────────────────────────────────────────────── */
+.lp-scroll-hint {
+  position: absolute;
+  bottom: 2rem;
+  left: 50%;
+  transform: translateX(-50%);
+  color: var(--text-muted);
+  font-size: 1.35rem;
+  animation: lp-bounce 2.2s ease-in-out infinite;
+  z-index: 1;
+  opacity: 0.55;
+  text-decoration: none;
+}
+@keyframes lp-bounce {
+  0%, 100% { transform: translateX(-50%) translateY(0);  }
+  50%       { transform: translateX(-50%) translateY(7px); }
+}
+
+/* ── Portal section ──────────────────────────────────────────────── */
+.lp-portals {
+  padding: 3.5rem 0 1.5rem;
+}
+
+.lp-portals-label {
+  text-align: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.13em;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  margin-bottom: 1.5rem;
+}
+
+/* ── Section headers ─────────────────────────────────────────────── */
+.lp-section {
+  padding: 4rem 0 1rem;
+}
+
+.lp-section-title {
+  font-size: 1.85rem;
+  font-weight: 700;
+  color: var(--text-bright);
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  margin-bottom: 0.35rem;
+  border-bottom: 1px solid rgba(255,255,255,0.05);
+  padding-bottom: 0.65rem;
+}
+.lp-section-title i { color: var(--accent); }
+
+.lp-subsection-title {
+  font-size: 1.05rem;
+  color: var(--accent-light);
+  font-weight: 600;
+  margin-bottom: 1.1rem;
+  margin-top: 2rem;
+  letter-spacing: 0.02em;
+}
+
+/* ── Feature pres-cards ──────────────────────────────────────────── */
+.lp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(195px, 1fr));
+  gap: 1.25rem;
+  margin-bottom: 2rem;
+}
+
+.lp-feat-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-lg);
+  padding: 1.5rem 1.35rem;
+  text-align: center;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+  text-decoration: none;
+  display: block;
+  color: inherit;
+}
+.lp-feat-card:hover {
+  transform: translateY(-5px);
+  border-color: rgba(0,122,204,0.45);
+  text-decoration: none;
+  color: inherit;
+}
+.lp-feat-icon {
+  font-size: 2rem;
+  color: var(--accent);
+  margin-bottom: 0.7rem;
+  display: block;
+  transition: transform 0.2s ease;
+}
+.lp-feat-card:hover .lp-feat-icon { transform: scale(1.1); }
+.lp-feat-card h4 {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 0.35rem;
+}
+.lp-feat-card p {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* ── Unified engineering / infra cards ───────────────────────────── */
+.lp-eng-card {
+  /* Legacy var(--bg-main) → canonical var(--bg-primary): identical
+     #1e1e1e (B0 token consolidation). */
+  background: linear-gradient(145deg, var(--bg-surface) 0%, var(--bg-primary) 100%);
+  border: 1px solid var(--border-color);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius-lg);
+  padding: 1.6rem;
+  transition: all 0.25s ease;
+  position: relative;
+  overflow: hidden;
+}
+.lp-eng-card:hover {
+  transform: scale(1.025);
+  box-shadow: 0 10px 30px rgba(0,122,204,0.14);
+  border-color: var(--accent);
+}
+.lp-eng-card-bg-icon {
+  position: absolute;
+  right: -12px;
+  bottom: -18px;
+  font-size: 5.5rem;
+  color: rgba(255,255,255,0.028);
+  transform: rotate(-15deg);
+  transition: all 0.3s ease;
+  pointer-events: none;
+}
+.lp-eng-card:hover .lp-eng-card-bg-icon {
+  color: rgba(0,122,204,0.08);
+  transform: rotate(0deg) scale(1.1);
+}
+.lp-eng-card-inner { position: relative; z-index: 1; }
+.lp-eng-card-header {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  margin-bottom: 0.5rem;
+}
+.lp-eng-card-header i {
+  font-size: 1.4rem;
+  color: var(--accent);
+  flex-shrink: 0;
+}
+.lp-eng-card-title {
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--text-bright);
+  margin: 0;
+}
+.lp-eng-badge {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  color: var(--success);
+  background: rgba(40,167,69,0.1);
+  padding: 0.18rem 0.55rem;
+  border-radius: 4px;
+  display: inline-block;
+  margin-bottom: 0.85rem;
+}
+.lp-eng-card p {
+  font-size: 0.84rem;
+  color: var(--text-muted);
+  margin: 0;
+  line-height: 1.6;
+}
+
+/* Accent color variants for infra section — #e67e22 / #8b5cf6 are legacy
+   literals, kept verbatim per the ADR-0007 grep-audit allowance (recorded
+   legacy literals; intentionally not tokenized). Defined in the legacy
+   template but never applied in its content — inert (ported 1:1). */
+.lp-eng-card.accent-green  { border-left-color: var(--success); }
+.lp-eng-card.accent-green .lp-eng-card-header i { color: var(--success); }
+.lp-eng-card.accent-green .lp-eng-badge { color: var(--success); background: rgba(40,167,69,0.1); }
+
+.lp-eng-card.accent-orange { border-left-color: #e67e22; }
+.lp-eng-card.accent-orange .lp-eng-card-header i { color: #e67e22; }
+.lp-eng-card.accent-orange .lp-eng-badge { color: #e67e22; background: rgba(230,126,34,0.1); }
+
+.lp-eng-card.accent-purple { border-left-color: #8b5cf6; }
+.lp-eng-card.accent-purple .lp-eng-card-header i { color: #8b5cf6; }
+.lp-eng-card.accent-purple .lp-eng-badge { color: #8b5cf6; background: rgba(139,92,246,0.1); }
+
+/* ── Section divider ─────────────────────────────────────────────── */
+.lp-divider {
+  border: none;
+  border-top: 1px solid rgba(255,255,255,0.05);
+  margin: 1rem 0 0;
+}
+
+/* ── Footer register nudge ───────────────────────────────────────── */
+.lp-register-nudge {
+  text-align: center;
+  padding: 3.5rem 0 4.5rem;
+}
+.lp-register-nudge p {
+  color: var(--text-muted);
+  margin-bottom: 1.1rem;
+  font-size: 1rem;
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ══════════════════════════════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .lp-title   { font-size: 3rem; }
+  .lp-section { padding: 3rem 0 1rem; }
+}
+
+@media (max-width: 768px) {
+  .lp-hero    { min-height: 75vh; padding: 3rem 1rem 2.5rem; }
+  .lp-logo    { font-size: 4rem; }
+  .lp-title   { font-size: 2.25rem; letter-spacing: -0.5px; }
+  .lp-tagline { font-size: 1rem; margin-bottom: 2rem; }
+  .lp-cta-row { flex-direction: column; gap: 0.75rem; }
+  .lp-btn-primary, .lp-btn-ghost { width: 100%; justify-content: center; }
+  .lp-section-title { font-size: 1.5rem; }
+  .lp-grid { grid-template-columns: 1fr 1fr; gap: 0.85rem; }
+  /* .card is a global Bootstrap class → :global() function form (the only
+     form Turbopack supports). Class never applied in legacy or Next —
+     inert (ported 1:1). */
+  .lp-portal-card :global(.card) { padding: 1.5rem 1rem 1.25rem; }
+  .lp-eng-card { padding: 1.25rem; }
+  .lp-eng-card-title { font-size: 1rem; }
+  .lp-eng-card-bg-icon { font-size: 4rem; }
+  .lp-scroll-hint { display: none; }
+}
