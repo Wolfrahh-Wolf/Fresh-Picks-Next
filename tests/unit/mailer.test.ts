@@ -579,3 +579,107 @@ describe("sendEmail stub-guard routing", () => {
     consoleSpy.mockRestore();
   });
 });
+
+// ── Attachment support (PD-7, Module 9 Step 4) ─────────────────────────────
+//
+// Receipt emails attach the generated PDF (Step 5).  The stub must capture
+// attachment metadata (filename + byte size) WITHOUT logging the payload;
+// real transports receive { filename, content } verbatim (nodemailer and
+// Resend both accept that shape — pass-through proven by typecheck).
+
+describe("attachment support (PD-7)", () => {
+  const PDF_CONTENT = Buffer.from("%PDF-1.4 test bytes");
+  const SECOND_CONTENT = Buffer.from("second attachment");
+  const ATTACHMENTS = [
+    { filename: "O1001_U1001.pdf", content: PDF_CONTENT },
+    { filename: "U1002_O1002.pdf", content: SECOND_CONTENT },
+  ];
+
+  it("stub logs attachment filename + byte size (never the payload)", async () => {
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const { sendEmailViaStub } = await import("@/lib/mailer-stub");
+    const result = await sendEmailViaStub({
+      to: "receipt@example.com",
+      subject: "Your Fresh Picks receipt",
+      attachments: ATTACHMENTS,
+    });
+
+    expect(result.status).toBe("SUCCESS");
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "[Mailer Stub]",
+      expect.objectContaining({
+        to: "receipt@example.com",
+        attachments: [
+          { filename: "O1001_U1001.pdf", bytes: PDF_CONTENT.length },
+          { filename: "U1002_O1002.pdf", bytes: SECOND_CONTENT.length },
+        ],
+      })
+    );
+    // The payload itself must never be logged.
+    const logged = consoleSpy.mock.calls.find(
+      (args) => args[0] === "[Mailer Stub]"
+    )?.[1] as { attachments?: unknown[] } | undefined;
+    expect(JSON.stringify(logged)).not.toContain(PDF_CONTENT.toString("latin1"));
+
+    consoleSpy.mockRestore();
+  });
+
+  it("stub logs undefined attachments when none supplied", async () => {
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    const { sendEmailViaStub } = await import("@/lib/mailer-stub");
+    await sendEmailViaStub({
+      to: "receipt@example.com",
+      subject: "No attachments",
+    });
+
+    const logged = consoleSpy.mock.calls.find(
+      (args) => args[0] === "[Mailer Stub]"
+    )?.[1] as { attachments?: unknown } | undefined;
+    expect(logged?.attachments).toBeUndefined();
+
+    consoleSpy.mockRestore();
+  });
+
+  it("sendEmail routes attachments through to the stub transport", async () => {
+    const consoleSpy = vi.spyOn(console, "log").mockImplementation(() => {});
+    setEnv({
+      NODE_ENV: "test",
+      POSTGRES_HOST: "localhost",
+      POSTGRES_PORT: "5432",
+      POSTGRES_USER: "freshpicks",
+      POSTGRES_DB: "freshpicks",
+      POSTGRES_PASSWORD: "test",
+      REDIS_URL: "redis://localhost:6379",
+      SESSION_HMAC_SECRET: "a".repeat(64),
+      SESSION_TTL_HOURS: "4",
+      APP_URL: "http://localhost:3000",
+      FREEBIE_TRIGGER_AMOUNT: "500",
+      MINIMUM_ORDER_AMOUNT: "100",
+      MAILER_PROVIDER: "stub",
+    });
+    vi.resetModules();
+
+    const { sendEmail } = await import("@/lib/mailer");
+    const result = await sendEmail({
+      to: "receipt@example.com",
+      subject: "Receipt attachment routing pin",
+      attachments: ATTACHMENTS,
+    });
+
+    expect(result.status).toBe("SUCCESS");
+    expect(consoleSpy).toHaveBeenCalledWith(
+      "[Mailer Stub]",
+      expect.objectContaining({
+        subject: "Receipt attachment routing pin",
+        attachments: [
+          { filename: "O1001_U1001.pdf", bytes: PDF_CONTENT.length },
+          { filename: "U1002_O1002.pdf", bytes: SECOND_CONTENT.length },
+        ],
+      })
+    );
+
+    consoleSpy.mockRestore();
+  });
+});

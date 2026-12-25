@@ -29,6 +29,8 @@ export interface SendEmailOptions {
   from?: string;
   cc?: string | string[];
   bcc?: string | string[];
+  /** File attachments (PD-7 — receipt emails attach the generated PDF). */
+  attachments?: { filename: string; content: Buffer }[];
 }
 
 /** Shape of a sendEmail result. */
