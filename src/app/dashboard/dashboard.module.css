@@ -1,0 +1,66 @@
+/* Dashboard page styles — ADR-0007 layer 4 (per-page colocated module).
+   The legacy structural classes (.welcome-banner, .stat-card-wrap,
+   .stat-card-link, .profile-field*, .id-badge) are global dark-theme.css
+   §7b rules consumed as literals. This module holds only:
+   1. the legacy inline !important styles from user_home.html (React inline
+      styles cannot reliably carry !important — same ruling as B3's
+      settings/security/security.module.css: compound selectors raise
+      specificity to (0,2,0) and win order-independently), and
+   2. the legacy responsive <style> block (user_home.html:4-20), scoped
+      under .dashboard-root so shared Bootstrap utility combinations on
+      other pages are not affected. */
+
+/* ── Stat card coloured left borders (user_home.html:50,64,78) ──
+   Legacy wrote these inline with !important to beat dark-theme.css's
+   .card { border: 1px solid var(--border-color) !important; }. */
+.stat-card-accent:global(.card) {
+    border-left: 3px solid var(--accent) !important;
+}
+
+.stat-card-success:global(.card) {
+    border-left: 3px solid var(--success) !important;
+}
+
+.stat-card-warning:global(.card) {
+    border-left: 3px solid var(--warning) !important;
+}
+
+/* ── Security settings card (user_home.html:162-164) ──
+   Legacy inline: border: 1px solid var(--danger) !important;
+   background: rgba(244,71,71,0.06) !important;
+   rgba(244,71,71,0.06) is a legacy-only literal (6% of --danger #f44747)
+   with no token equivalent — kept verbatim, same treatment as the
+   security page's 8% modal-header tint. */
+.security-card:global(.card) {
+    border: 1px solid var(--danger) !important;
+    background: rgba(244, 71, 71, 0.06) !important;
+}
+
+/* ── Responsive rules (user_home.html:4-20), scoped to this page ── */
+
+/* Tablet (769px-1024px) */
+@media (max-width: 1024px) {
+    .dashboard-root :global(.welcome-banner) {
+        padding: 1.25rem 1.5rem;
+    }
+}
+
+/* Mobile (≤768px) */
+@media (max-width: 768px) {
+    .dashboard-root :global(.col-sm-6.col-lg-4) {
+        width: 50%;
+    }
+    .dashboard-root :global(.welcome-banner) h2 {
+        font-size: 1.35rem;
+    }
+    .dashboard-root :global(.col-lg-6) {
+        width: 100%;
+    }
+    .dashboard-root :global(.d-flex.gap-2.flex-wrap) {
+        flex-direction: column;
+    }
+    .dashboard-root :global(.d-flex.gap-2.flex-wrap) :global(.btn) {
+        width: 100%;
+        text-align: center;
+    }
+}
