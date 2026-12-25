@@ -3,7 +3,7 @@
 import { useState, FormEvent, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import authStyles from "../auth.module.css";
+import authStyles from "../../auth.module.css";
 import styles from "./login.module.css";
 
 /**
