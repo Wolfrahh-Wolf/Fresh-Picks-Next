@@ -484,6 +484,8 @@ Legacy `admin_inventory.html` toasts: the desktop base is bottom-**RIGHT** via t
 
 ### D-11 `cart-unconfirmed-badge` — structural deviation, not restored (coordinator ruling 2026-12-25)
 
+> **Superseded 2026-12-25 by `cart-review-step-revival`:** user ruling "Yes, we need I said exact match of legacy" restores the STATE 3 review/invoice-preview screen + `cart-unconfirmed-badge` verbatim (B1-B3 on `feat/cart-review-step`). The page heading also swaps to "Review Your Order" while the review step is active (legacy `#pageTitle` parity, cart.html:1083-1095); headings for the other states remain static (UI-1-era behaviour, outside this task's scope). The rationale below is retained as the historical record of the 2026-12-25 UI-1 ruling; the `CheckoutFlow.tsx:6` "stale comment" follow-up (:499) is resolved by the revival (the comment lists "Review Your Order" and is now accurate).
+
 Resolves the D-11 unconfirmed-badge clause (audit criterion :70) via a recorded deviation rather than restoration.
 
 **Legacy trigger context:** `<span class="badge cart-unconfirmed-badge">⚠ Not yet confirmed</span>` is static markup in the STATE 3 invoice-preview card header (`#invoicePreviewState`, `cart.html:716-723`, beside the "Invoice Preview" title); CSS at `cart.html:221-225` (`--bg-elevated` background, `--warning` text, `--border-color` border). No JS toggles it — it shows whenever the preview state is visible. State 3 is reached from State 2's "Review Order" button (`goToState(3)`, `cart.html:695-699`, disabled until a slot is selected; `renderInvoicePreview()` at :1087/:1328); "Confirm Payment" fires `/api/checkout` → State 5 receipt (:1483). The badge marks the pre-payment invoice-preview screen.

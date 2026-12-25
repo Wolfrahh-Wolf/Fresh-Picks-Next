@@ -44,8 +44,11 @@ type CheckoutStep = "hidden" | "slot" | "review" | "payment" | "verifying" | "co
 /* Legacy step bar (cart.html:495-503 + updateStepIndicator :1097-1111):
    pills [1 · Cart, 2 · Delivery, 3 · Review, 4 · Receipt] with ids
    step-1/2/3/5; line-1/2/3 get .done when their position idx < currentIdx.
-   The Next checkoutStep maps: confirmed → 5, hidden → 1, everything else
-   (slot/review/payment/verifying) → 2 ("review" is never set by the flow). */
+   The Next checkoutStep maps: confirmed → 5, hidden → 1, slot → 2,
+   review/payment/verifying → 3 (DP-6 — payment runs while the STATE 3
+   review screen is up; legacy parity). "review" IS set by the flow now:
+   CheckoutFlow mirrors every wizard transition through the onStepChange
+   prop (cart-review-step-revival DP-1). */
 const STEP_ORDER: number[] = [1, 2, 3, 5];
 const STEP_LABELS: Record<number, string> = {
   1: "1 · Cart",
@@ -57,6 +60,7 @@ const STEP_LABELS: Record<number, string> = {
 function checkoutStepToState(step: CheckoutStep): number {
   if (step === "confirmed") return 5;
   if (step === "hidden") return 1;
+  if (step === "review" || step === "payment" || step === "verifying") return 3;
   return 2;
 }
 
@@ -110,7 +114,10 @@ export default function CartPageClient({ initialCartData }: CartPageClientProps)
   return (
     <div className={`container py-4 fade-in ${styles["cart-root"]}`}>
       {/* Page header (cart.html:474-492) — "Your Cart" kept instead of legacy
-          "My Cart" (checkout.spec/catalog.spec heading coupling; recorded). */}
+          "My Cart" (checkout.spec/catalog.spec heading coupling; recorded).
+          DP-9 (cart-review-step-revival): the heading swaps to "Review Your
+          Order" while the review step is active (legacy #pageTitle STATE 3,
+          cart.html:1083-1095); other states stay static. */}
       <div className="cart-page-header">
         <div className="d-flex align-items-center gap-3">
           <Link href="/shop" className="btn btn-secondary btn-sm">
@@ -119,7 +126,9 @@ export default function CartPageClient({ initialCartData }: CartPageClientProps)
           <div>
             <h3 className="mb-0 text-bright">
               <i className="bi bi-cart3 me-2 text-accent"></i>
-              <span id="pageTitle">Your Cart</span>
+              <span id="pageTitle">
+                {checkoutStep === "review" ? "Review Your Order" : "Your Cart"}
+              </span>
             </h3>
             <div className="cart-header-sub">
               <Link href="/orders" className="text-accent">
@@ -207,6 +216,8 @@ export default function CartPageClient({ initialCartData }: CartPageClientProps)
           total={cartData.total ?? 0}
           paidTotal={freebie.paid_total}
           items={items}
+          freebie={freebie}
+          onStepChange={(s) => setCheckoutStep(s)}
           onConfirm={handleOrderConfirm}
           onError={handleError}
         />
