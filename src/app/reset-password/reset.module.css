@@ -1,0 +1,44 @@
+/* Reset-password page styles — ported 1:1 from the per-template style block
+   in legacy-fresh-picks/templates/reset_password.html:7-57 (ADR-0007 layer 4).
+   The legacy .reset-wrapper / .reset-header rules are identical to the shared
+   .auth-wrapper / .auth-header rules in ../auth.module.css, so only the card
+   max-width and the strength-bar classes live here. */
+
+/* Legacy .reset-card (reset_password.html:14-17); width:100% comes from
+   .auth-card. */
+.reset-card {
+    max-width: 480px;
+}
+
+.strength-bar-container {
+    margin-top: 0.5rem;
+    margin-bottom: 0.25rem;
+}
+
+.strength-bar-bg {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--border-color);
+    overflow: hidden;
+}
+
+.strength-bar-fill {
+    height: 100%;
+    width: 0%;
+    border-radius: 2px;
+    transition: width 0.3s, background-color 0.3s;
+}
+
+.strength-label {
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    min-height: 1rem;
+}
+
+/* Legacy hex literals (reset_password.html:54-57) — no design-token
+   equivalent exists for any of the four, so they are kept verbatim (D-12
+   only tokenizes values that match a token). */
+.strength-weak { background-color: #e74c3c; }
+.strength-fair { background-color: #e67e22; }
+.strength-good { background-color: #f1c40f; }
+.strength-strong { background-color: #2ecc71; }

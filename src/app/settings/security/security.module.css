@@ -1,0 +1,20 @@
+/* Security Center page styles — legacy-fresh-picks/templates/security.html
+   has NO per-template style block; everything in the legacy markup is
+   inline. These two overrides exist because dark-theme.css applies
+   !important to .card / .card-header at (0,1,0): the legacy page beat it
+   with inline !important, which a CSS module cannot express — so the
+   compound selectors below raise specificity to (0,2,0) and win
+   order-independently (B3 ruling). Everything else stays inline per legacy. */
+
+/* Legacy card inline border-top (security.html:33-34) — the "brand-dot"
+   equivalent for this critical page. */
+.securityCard:global(.card) {
+    border-top: 3px solid var(--danger) !important;
+}
+
+/* Legacy card-header inline background (security.html:37-39): danger tint.
+   rgba(244,71,71,0.08) is a legacy-only literal — 8% of --danger (#f44747)
+   with no token equivalent, kept verbatim per D-12. */
+.securityCardHeader:global(.card-header) {
+    background: rgba(244, 71, 71, 0.08) !important;
+}
