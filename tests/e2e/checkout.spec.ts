@@ -48,12 +48,12 @@ test.describe("Checkout", () => {
     // Click "Proceed to Checkout"
     await page.getByRole("button", { name: /Proceed to Checkout/i }).click();
 
-    // "Proceed to Checkout" button should be disabled initially (no slot
-    // selected). The inline flow renders its own Proceed button below the
-    // cart summary's button (which stays mounted), so scope to the last
-    // match — the flow's button — while the flow is open.
-    const proceedBtn = page.getByRole("button", { name: /Proceed to Checkout/i }).last();
-    await expect(proceedBtn).toBeDisabled();
+    // "Review Order" button should be disabled initially (no slot selected —
+    // legacy cart.html:616/:694-700 parity). The flow's button label is now
+    // unique (the cart summary's button stays "Proceed to Checkout"), so no
+    // .last() scoping is needed.
+    const reviewOrderBtn = page.getByRole("button", { name: /Review Order/i });
+    await expect(reviewOrderBtn).toBeDisabled();
 
     // Select the Morning slot. The card is a role="button" carrying
     // aria-pressed; the h6 label itself has no such attribute.
@@ -64,8 +64,8 @@ test.describe("Checkout", () => {
     });
     await morningSlot.click();
 
-    // "Proceed to Checkout" button should now be enabled
-    await expect(proceedBtn).not.toBeDisabled();
+    // "Review Order" button should now be enabled
+    await expect(reviewOrderBtn).not.toBeDisabled();
 
     // Selected slot should be visually indicated (aria-pressed)
     await expect(morningSlot).toHaveAttribute("aria-pressed", "true");
@@ -119,8 +119,8 @@ test.describe("Checkout", () => {
     // Click "Proceed to Checkout"
     await page.getByRole("button", { name: /Proceed to Checkout/i }).click();
 
-    // Stepper circles should be visible
+    // Stepper circles should be visible (5 — the review step is included)
     const stepIndicators = page.locator(".checkout-step");
-    await expect(stepIndicators).toHaveCount(4);
+    await expect(stepIndicators).toHaveCount(5);
   });
 });

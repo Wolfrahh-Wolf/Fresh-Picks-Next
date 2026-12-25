@@ -19,7 +19,7 @@
 
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
 interface CartItem {
@@ -31,10 +31,14 @@ interface CartItem {
   item_total: number;
 }
 
+type CheckoutFlowStep = "slot" | "review" | "payment" | "verifying" | "confirmed";
+
 interface CheckoutFlowProps {
   total: number;
   paidTotal: number;
   items: CartItem[];
+  freebie?: { applicable: boolean; trigger_amount: number; paid_total: number };
+  onStepChange?: (step: CheckoutFlowStep) => void;
   onConfirm: (orderId: string) => void;
   onError: (message: string) => void;
 }
@@ -67,12 +71,16 @@ interface VerifyResponse {
 }
 
 export default function CheckoutFlow({
+  total,
   paidTotal: _paidTotal,
+  items,
+  freebie,
+  onStepChange,
   onConfirm,
   onError,
 }: CheckoutFlowProps) {
   void _paidTotal;
-  const [step, setStep] = useState<"slot" | "payment" | "verifying" | "confirmed">("slot");
+  const [step, _setStep] = useState<CheckoutFlowStep>("slot");
   const [selectedSlot, setSelectedSlot] = useState<string>("");
   const [orderId, setOrderId] = useState<string>("");
   const [orderTotal, setOrderTotal] = useState<number>(0);
@@ -82,6 +90,45 @@ export default function CheckoutFlow({
     slot: string;
     items: Array<{ item_id: string; name: string; qty_g: number; price_at_order: number; is_free: boolean }>;
   } | null>(null);
+
+  // DP-1 (cart-review-step-revival): the frozen openCheckout body keeps its
+  // byte-identical setStep call sites; this shadow wrapper forwards every
+  // transition through the optional onStepChange callback so the cart page's
+  // step pills can mirror the wizard state. Ref-synced so the wrapper never
+  // goes stale between renders.
+  const onStepChangeRef = useRef(onStepChange);
+  useEffect(() => {
+    onStepChangeRef.current = onStepChange;
+  });
+  const setStep = (next: CheckoutFlowStep) => {
+    _setStep(next);
+    onStepChangeRef.current?.(next);
+  };
+
+  // DP-3 (cart-review-step-revival): customer name for the review panel —
+  // legacy _customerDisplay() chain (cart.html:1043-1045)
+  // full_name || username || "Customer", fetched on review mount with silent
+  // failure. Next's GET /api/users/me nests the profile under `data`.
+  const [customerName, setCustomerName] = useState("Customer");
+  useEffect(() => {
+    if (step !== "review") return;
+    let active = true;
+    fetch("/api/users/me", { method: "GET" })
+      .then(async (res) => {
+        const json = (await res.json()) as {
+          status?: string;
+          data?: { full_name?: string; username?: string };
+        };
+        if (!active || json.status !== "SUCCESS") return;
+        setCustomerName(json.data?.full_name || json.data?.username || "Customer");
+      })
+      .catch(() => {
+        /* silent fail — the "Customer" fallback stands (legacy parity) */
+      });
+    return () => {
+      active = false;
+    };
+  }, [step]);
 
   const router = useRouter();
 
@@ -200,6 +247,26 @@ export default function CheckoutFlow({
     { id: "Evening", label: "Evening", time: "4 PM – 6 PM", icon: "🌙" },
   ];
 
+  // DP-2 (cart-review-step-revival): legacy slot-label format
+  // (cart.html:1330-1332 "{icon} {label} ({time})") rendered with the slot
+  // cards' own times above — never the legacy drifted times.
+  const formatSlotLabel = (slotId: string): string => {
+    const slot = slots.find((s) => s.id === slotId);
+    return slot ? `${slot.icon} ${slot.label} (${slot.time})` : slotId;
+  };
+
+  // DP-4 (cart-review-step-revival): 5 circles — the inline indicator must
+  // include the review state (a 4-circle map would compute stepIndex −1 and
+  // leave every circle inactive during review).
+  const steps: CheckoutFlowStep[] = ["slot", "review", "payment", "verifying", "confirmed"];
+
+  // Freebie tier multiplier — server-driven freebie block (DESIGN.md:252-255;
+  // legacy computed Math.floor(cartTotal / 500) client-side, cart.html:1370).
+  const freebieMultiplier =
+    freebie && freebie.trigger_amount > 0
+      ? Math.floor(freebie.paid_total / freebie.trigger_amount)
+      : 0;
+
   if (step === "confirmed" && orderDetails) {
     return (
       <div className="order-confirmed" style={{ marginTop: "2rem" }}>
@@ -264,8 +331,8 @@ export default function CheckoutFlow({
     <div className="checkout-steps" style={{ marginTop: "2rem" }}>
       {/* Step indicator */}
       <div className="d-flex justify-content-center align-items-center mb-4" style={{ gap: "0.5rem" }}>
-        {["slot", "payment", "verifying", "confirmed"].map((s, i) => {
-          const stepIndex = ["slot", "payment", "verifying", "confirmed"].indexOf(step);
+        {steps.map((s, i) => {
+          const stepIndex = steps.indexOf(step);
           const isActive = i <= stepIndex;
           return (
             <div key={s} className="d-flex align-items-center">
@@ -282,7 +349,7 @@ export default function CheckoutFlow({
               >
                 {i + 1}
               </div>
-              {i < 4 && (
+              {i < steps.length - 1 && (
                 <div
                   style={{
                     width: "40px",
@@ -329,7 +396,7 @@ export default function CheckoutFlow({
             <button
               className="btn px-5 py-2"
               disabled={!selectedSlot}
-              onClick={openCheckout}
+              onClick={() => setStep("review")}
               style={{
                 backgroundColor: selectedSlot ? "var(--accent)" : "var(--bg-elevated)",
                 color: selectedSlot ? "#fff" : "var(--text-muted)",
@@ -340,13 +407,250 @@ export default function CheckoutFlow({
                 opacity: selectedSlot ? 1 : 0.6,
               }}
             >
-              Proceed to Checkout
+              <i className="bi bi-eye me-2"></i>Review Order
             </button>
           </div>
         </div>
       )}
 
-      {/* Step 2: Payment In Progress */}
+      {/* Step 2: Review Your Order — invoice preview (cart.html:716-801).
+          Deviation (recorded for reviewer): legacy wraps STATE 3 in
+          row justify-content-center > col-lg-7 (:717-718); Next's inline
+          flow renders full-width panels, so the wrapper is dropped. Legacy
+          #ffffff literals in the item rows map to var(--text-primary)
+          (verified identical, globals.css:11). */}
+      {step === "review" && (
+        <div className="card">
+          <div className="card-header d-flex justify-content-between align-items-center">
+            <span>
+              <i className="bi bi-file-earmark-text me-2"></i>Invoice Preview
+            </span>
+            <span className="badge cart-unconfirmed-badge">⚠ Not yet confirmed</span>
+          </div>
+          <div className="card-body">
+            {/* Shop details block (cart.html:727-737) */}
+            <div className="cart-shop-block">
+              <div className="text-bright fw-bold mb-1" style={{ fontSize: "1rem" }}>
+                <i className="bi bi-basket3-fill me-2 text-accent"></i>
+                Fresh Picks
+              </div>
+              <div className="text-muted" style={{ fontSize: "0.82rem" }}>
+                123, Thirumangalam Main Road, West Tambaram, Chennai - 600045<br />
+                GSTIN: 22AAAAA0000A1Z5 &nbsp;|&nbsp; FSSAI: 10020042004971<br />
+                📞 +91 98765 43210 &nbsp;|&nbsp; support@freshpicks.in
+              </div>
+            </div>
+
+            {/* Delivery + customer meta (legacy ids kept) */}
+            <div className="profile-field">
+              <span className="profile-field-label">Delivery Slot</span>
+              <span className="profile-field-value" id="prev-slot">
+                {formatSlotLabel(selectedSlot)}
+              </span>
+            </div>
+            <div className="profile-field">
+              <span className="profile-field-label">Customer</span>
+              <span className="profile-field-value" id="prev-customer">
+                {customerName}
+              </span>
+            </div>
+
+            {/* Items table — header row mirrors the JS-rendered final state
+                (renderInvoicePreview, cart.html:1338-1345) */}
+            <div className="mt-3 mb-2">
+              <div className="cart-section-label">Items in this Order</div>
+              <div className="cart-table-header">
+                <span
+                  style={{
+                    flexBasis: "42%",
+                    flexShrink: 0,
+                    color: "var(--text-muted)",
+                    fontSize: "0.72rem",
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                  }}
+                >
+                  Product
+                </span>
+                <span
+                  style={{
+                    flexBasis: "18%",
+                    flexShrink: 0,
+                    textAlign: "right",
+                    color: "var(--text-muted)",
+                    fontSize: "0.72rem",
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                  }}
+                >
+                  Rate
+                </span>
+                <span
+                  style={{
+                    flexBasis: "18%",
+                    flexShrink: 0,
+                    textAlign: "right",
+                    color: "var(--text-muted)",
+                    fontSize: "0.72rem",
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                  }}
+                >
+                  Qty
+                </span>
+                <span
+                  style={{
+                    flexBasis: "22%",
+                    flexShrink: 0,
+                    textAlign: "right",
+                    color: "var(--text-muted)",
+                    fontSize: "0.72rem",
+                    fontWeight: 600,
+                    textTransform: "uppercase",
+                    letterSpacing: "0.05em",
+                  }}
+                >
+                  Amount
+                </span>
+              </div>
+              {/* Rows mirror cart.html:1349-1366. Amounts are rupees
+                  (lib/cart.ts round2 — item_total equals the legacy inline
+                  lineTotal); the rate is ₹/kg. */}
+              <div id="prev-items-list">
+                {items.map((item) => {
+                  const qtyDisplay =
+                    item.qty_g >= 1000
+                      ? `${(item.qty_g / 1000).toFixed(2)} kg`
+                      : `${item.qty_g} g`;
+                  const rateDisplay = item.is_free
+                    ? "-"
+                    : `₹${item.price_per_1000g.toFixed(2)}/kg`;
+                  const amtDisplay = item.is_free ? "FREE" : `₹${item.item_total.toFixed(2)}`;
+                  return (
+                    <div
+                      key={item.item_id}
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        padding: "0.5rem 0.5rem",
+                        borderBottom: "1px solid var(--border-color)",
+                      }}
+                    >
+                      <span
+                        style={{
+                          flexBasis: "42%",
+                          flexShrink: 0,
+                          color: "var(--text-primary)",
+                          fontWeight: 500,
+                          fontSize: "0.88rem",
+                          paddingRight: "0.5rem",
+                          wordBreak: "break-word",
+                        }}
+                      >
+                        {item.name}
+                        {item.is_free && (
+                          <span
+                            style={{
+                              color: "var(--success)",
+                              fontSize: "0.7rem",
+                              fontWeight: 700,
+                              marginLeft: "0.35rem",
+                            }}
+                          >
+                            🎁 FREE
+                          </span>
+                        )}
+                      </span>
+                      <span
+                        style={{
+                          flexBasis: "18%",
+                          flexShrink: 0,
+                          textAlign: "right",
+                          color: "var(--text-primary)",
+                          fontSize: "0.8rem",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {rateDisplay}
+                      </span>
+                      <span
+                        style={{
+                          flexBasis: "18%",
+                          flexShrink: 0,
+                          textAlign: "right",
+                          color: "var(--text-primary)",
+                          fontSize: "0.88rem",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {qtyDisplay}
+                      </span>
+                      <span
+                        style={{
+                          flexBasis: "22%",
+                          flexShrink: 0,
+                          textAlign: "right",
+                          fontWeight: 600,
+                          fontSize: "0.88rem",
+                          whiteSpace: "nowrap",
+                          color: item.is_free ? "var(--success)" : "var(--accent-light)",
+                        }}
+                      >
+                        {amtDisplay}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <hr />
+
+            {/* Freebie tier box — hidden when absent or not applicable
+                (legacy d-none parity, cart.html:1369-1375) */}
+            {freebie && freebie.applicable && (
+              <div className="cart-freebie-preview-box">
+                <i className="bi bi-gift-fill me-2 text-success"></i>
+                <span className="text-success">
+                  You&apos;ve unlocked <strong>{freebieMultiplier * 50}g</strong> each of{" "}
+                  <strong>Curry Leaves</strong> &amp; <strong>Coriander</strong> - FREE! (₹
+                  {freebie.paid_total.toFixed(0)} ÷ ₹{freebie.trigger_amount.toFixed(0)} = ×
+                  {freebieMultiplier})
+                </span>
+              </div>
+            )}
+
+            {/* Totals (legacy :1376-1377 — both rows render the cart total) */}
+            <div className="d-flex justify-content-between mb-2 cart-total-row">
+              <span className="text-muted">Subtotal</span>
+              <span className="text-primary">₹{total.toFixed(2)}</span>
+            </div>
+            <div className="d-flex justify-content-between mb-2 cart-total-row">
+              <span className="text-muted">Delivery Charges</span>
+              <span className="text-success">FREE</span>
+            </div>
+            <div className="d-flex justify-content-between cart-grand-row">
+              <span className="text-bright">Total Payable</span>
+              <span className="text-accent">₹{total.toFixed(2)}</span>
+            </div>
+
+            {/* Action buttons (cart.html:785-795) */}
+            <div className="d-flex gap-2 mt-4">
+              <button className="btn btn-secondary" style={{ flex: 1 }} onClick={() => setStep("slot")}>
+                <i className="bi bi-arrow-left me-1"></i>Change Slot
+              </button>
+              <button className="btn cart-confirm-btn" style={{ flex: 2 }} onClick={openCheckout}>
+                <i className="bi bi-shield-check me-2"></i>Proceed to Payment
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Step 3: Payment In Progress */}
       {step === "payment" && (
         <div className="text-center py-5">
           <div className="checkout-spinner mx-auto mb-3" style={{ width: "48px", height: "48px" }} />
@@ -355,7 +659,7 @@ export default function CheckoutFlow({
         </div>
       )}
 
-      {/* Step 3: Verifying */}
+      {/* Step 4: Verifying */}
       {step === "verifying" && (
         <div className="text-center py-5">
           <div className="checkout-spinner mx-auto mb-3" style={{ width: "48px", height: "48px" }} />
