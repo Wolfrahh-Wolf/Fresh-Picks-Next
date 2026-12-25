@@ -9,6 +9,12 @@
  *  5. Order Confirmed
  *
  * Rendered inline on the cart page after clicking "Proceed to Checkout".
+ *
+ * B6: spinner ring, slot-card hover glow + selected bump, checkout-step
+ * transition and order-confirmed shadow restored via cart.module.css (orphan
+ * src/css/dark-theme.css cross-ref + legacy cart.html:192-202); the inline
+ * slot hover handlers are removed (module :hover replaces them). Razorpay
+ * loader/theme (:84-99, :177-179) frozen.
  */
 
 "use client";
@@ -306,16 +312,6 @@ export default function CheckoutFlow({
                     transition: "all 0.2s ease",
                   }}
                   onClick={() => setSelectedSlot(slot.id)}
-                  onMouseEnter={(e) => {
-                    if (selectedSlot !== slot.id) {
-                      e.currentTarget.style.borderColor = "var(--accent-light)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (selectedSlot !== slot.id) {
-                      e.currentTarget.style.borderColor = "var(--border-color)";
-                    }
-                  }}
                   role="button"
                   aria-pressed={selectedSlot === slot.id}
                 >

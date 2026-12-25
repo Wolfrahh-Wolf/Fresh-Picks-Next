@@ -383,6 +383,60 @@
     display: block;
 }
 
+/* ── Checkout flow — orphan src/css/dark-theme.css (:92-128, deleted in B6
+   per D-21) cross-referenced against CheckoutFlow.tsx + the legacy slot-card
+   family (cart.html:192-202). The orphan's slot-card conditional
+   background/border-color/padding/color were designed for the legacy vertical
+   slot layout; the kept horizontal card-body structure (E2E coupling) and the
+   state-driven inline styles win, so only the declarations below are ported.
+   The legacy green .slot-card--selected variant is dead → dropped. ── */
+.cart-root :global(.slot-card) {
+    cursor: pointer;
+    border-radius: var(--radius-lg);
+    /* Orphan :95-97 — `all 0.2s ease` is a superset of the legacy base's
+       multi-property transition (cart.html:199-200). */
+    transition: all 0.2s ease;
+}
+.cart-root :global(.slot-card:not(.selected)):hover {
+    /* Legacy hover (cart.html:202) replaces the removed inline hover handlers
+       (accent-light border); :not(.selected) reproduces their selected
+       exclusion (legacy achieved it via !important on .slot-card--selected,
+       dropped as dead). !important beats the inline conditional
+       borderColor/backgroundColor (B3 pattern). rgba(0,122,204,0.05) is a
+       legacy-only literal — D-12. */
+    border-color: var(--accent) !important;
+    background: rgba(0, 122, 204, 0.05) !important;
+}
+.cart-root :global(.slot-card.selected) {
+    /* Orphan :99-102 — the base border stays 1px (global .card) so this
+       bump is meaningful; the inline conditional borderColor (accent) is
+       kept. */
+    border-width: 2px !important;
+    box-shadow: 0 0 0 1px var(--accent);
+}
+.cart-root :global(.checkout-step) {
+    /* Orphan :105-107. Literal class kept — E2E couples to .checkout-step
+       (checkout.spec:123 counts the 4 circles). */
+    transition: all 0.2s ease;
+}
+.cart-root :global(.checkout-spinner) {
+    /* Orphan :110-117 — border + animation here; the size stays inline 48px
+       (D-5). Pre-B6 the orphan was never imported, so the spinner was
+       invisible. `spin` resolves to the GLOBAL @keyframes (globals.css:
+       364-368, D-15 — no local duplicate). */
+    border: 3px solid var(--bg-elevated);
+    border-top: 3px solid var(--accent);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+.cart-root :global(.order-confirmed .card) {
+    /* Orphan :125-128 — border-width !important beats the inline 1px border
+       shorthand (CheckoutFlow :204). rgba(40,167,69,0.15) is a legacy-only
+       literal — D-12. */
+    border-width: 2px !important;
+    box-shadow: 0 4px 12px rgba(40, 167, 69, 0.15);
+}
+
 /* ── Responsive (cart.html:439-464) — rcpt-*/success-icon/.d-flex button
    rules dropped (dead surfaces); scoped under .cart-root. */
 @media (max-width: 1024px) {
