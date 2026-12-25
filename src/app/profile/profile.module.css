@@ -1,0 +1,111 @@
+/* Profile page styles — ported 1:1 from legacy-fresh-picks/templates/
+   profile.html:4-71 (per-template <style> block). The structural classes
+   (.profile-field, .profile-field-label, .profile-field-value, .id-badge)
+   are global dark-theme.css §7b rules consumed as literals. This module
+   holds only the pf-* inline-edit classes, the Security Settings card
+   override, and the legacy responsive block — scoped under .profile-root
+   so shared Bootstrap utility combinations on other pages are not
+   affected (B4 dashboard.module.css precedent). */
+
+/* ── Inline edit pencil button (profile.html:6-17) ── */
+.pf-edit-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    padding: 2px 5px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: color 0.2s, background 0.2s;
+    flex-shrink: 0;
+}
+.pf-edit-btn:hover {
+    color: var(--accent);
+    /* rgba(33,150,243,0.1) is a legacy-only literal (10% of #2196F3) with
+       no token equivalent — kept verbatim per D-12. */
+    background: rgba(33, 150, 243, 0.1);
+}
+
+/* ── Inline edit input wrapper (profile.html:20-33) ── */
+.pf-inline-edit {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.pf-inline-edit input {
+    background: var(--bg-elevated);
+    border: 1px solid var(--accent);
+    border-radius: 5px;
+    color: var(--text-bright);
+    font-size: 0.9rem;
+    padding: 3px 8px;
+    outline: none;
+    min-width: 0;
+    flex: 1;
+}
+
+/* ── Save / cancel buttons (profile.html:34-53) ── */
+.pf-inline-edit .pf-save-btn {
+    background: var(--accent);
+    border: none;
+    border-radius: 4px;
+    color: var(--text-bright); /* D-12: legacy #fff */
+    font-size: 0.75rem;
+    padding: 3px 9px;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.pf-inline-edit .pf-save-btn:hover {
+    opacity: 0.85;
+}
+.pf-inline-edit .pf-cancel-btn {
+    background: transparent;
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    padding: 3px 9px;
+    cursor: pointer;
+}
+
+/* ── Save status text (profile.html:54-57) ── */
+.pf-save-status {
+    font-size: 0.75rem;
+    margin-left: 4px;
+}
+
+/* ── Security settings card (profile.html:197-199) — legacy inline
+   !important cannot be expressed in React inline styles, so the compound
+   selector raises specificity to (0,2,0) and wins order-independently
+   (B3/B4 ruling). rgba(244,71,71,0.06) is a legacy-only literal (6% of
+   --danger #f44747) with no token equivalent — kept verbatim per D-12. */
+.security-card:global(.card) {
+    border: 1px solid var(--danger) !important;
+    background: rgba(244, 71, 71, 0.06) !important;
+}
+
+/* ── Responsive: Tablet (769px-1024px) (profile.html:59-63) ── */
+@media (max-width: 1024px) {
+    .profile-root .pf-inline-edit {
+        flex-wrap: wrap;
+    }
+    .profile-root :global(.col-lg-6) {
+        width: 100%;
+    }
+}
+
+/* ── Responsive: Mobile (≤768px) (profile.html:65-70) ── */
+@media (max-width: 768px) {
+    .profile-root .pf-inline-edit input {
+        font-size: 0.85rem;
+        padding: 4px 8px;
+    }
+    .profile-root :global(.d-flex.align-items-center.mb-4) {
+        flex-wrap: wrap;
+        gap: 0.5rem;
+    }
+    .profile-root :global(.card-body.d-flex.flex-column.gap-3) {
+        gap: 0.75rem !important;
+    }
+}
