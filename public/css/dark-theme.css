@@ -4,6 +4,8 @@
  * Global stylesheet — shared by all pages.
  * Page-specific rules have been extracted and inlined into
  * each template's own <style> block.
+ * Design tokens are canonical in `src/app/globals.css` (ADR-0007 layer 3);
+ * this faithful legacy port consumes them and must not redefine `:root`.
  *
  * Color Palette:
  *   Background:   #1E1E1E  (VS Code editor background)
@@ -21,41 +23,9 @@
  */
 
 /* ══════════════════════════════════════════════════
-   §1 · THEME FOUNDATION
+   §1 · THEME FOUNDATION — tokens are canonical in
+   src/app/globals.css (ADR-0007); never redefine :root here.
    ══════════════════════════════════════════════════ */
-:root {
-    /* Backgrounds */
-    --bg-main:          #1e1e1e;
-    --bg-surface:       #252526;
-    --bg-elevated:      #2d2d30;
-
-    /* Accent */
-    --accent:           #007acc;
-    --accent-hover:     #1e97e8;
-
-    /* Text */
-    --text-primary:     #ffffff;
-    --text-bright:      #ffffff;
-    --text-muted:       #858585;
-    --accent-light:     #5bb8ff;
-
-    /* Borders */
-    --border-color:     #3e3e42;
-
-    /* Semantic */
-    --success:          #28a745;
-    --danger:           #f44747;
-    --warning:          #cca700;
-
-    /* Typography */
-    --font-main:        "Segoe UI", "Inter", system-ui, sans-serif;
-    --font-mono:        "Consolas", "Courier New", monospace;
-
-    /* Shape & Motion */
-    --radius:           6px;
-    --radius-lg:        10px;
-    --transition:       0.2s ease;
-}
 /* ══════════════════════════════════════════════════
    §2 · GLOBAL RESET & TYPOGRAPHY
    ══════════════════════════════════════════════════ */
@@ -68,7 +38,7 @@ html, body {
     height: 100%;
 }
 body {
-    background-color: var(--bg-main);
+    background-color: var(--bg-primary);
     color: var(--text-primary);
     font-family: var(--font-main);
     font-size: 14px;
@@ -102,7 +72,7 @@ hr {
 }
 /* Scrollbar (Chromium) */
 ::-webkit-scrollbar          { width: 8px; }
-::-webkit-scrollbar-track    { background: var(--bg-main); }
+::-webkit-scrollbar-track    { background: var(--bg-primary); }
 ::-webkit-scrollbar-thumb    { background: var(--border-color); border-radius: 4px; }
 ::-webkit-scrollbar-thumb:hover { background: var(--text-muted); }
 /* ── Navbar ── */
@@ -301,7 +271,7 @@ a.stat-card-link:hover .card {
 }
 .badge.bg-success { 
     background-color: var(--success) !important; 
-    color: var(--bg-main) !important; 
+    color: var(--bg-primary) !important; 
 }
 .badge.bg-danger  { 
     background-color: var(--danger) !important; 
