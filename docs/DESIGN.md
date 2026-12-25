@@ -324,7 +324,7 @@ The only realtime surface in the app; **admin-side only** (legacy `admin_dash.ht
 
 ## Design tokens and components
 
-Source of truth for pixels: `legacy-fresh-picks/static/css/dark-theme.css` (the `:root` block, L26–58) + per-template inline `<style>` blocks. The new app ports these verbatim.
+Source of truth for pixels: `legacy-fresh-picks/static/css/dark-theme.css` (the `:root` block, L26–58) + per-template inline `<style>` blocks. The new app ports these verbatim. CSS file organization (where each ported block lives) is governed by `docs/adr/0007-css-architecture.md` (proposed 2026-12-25).
 
 ### Tokens (`:root`, exact values)
 
