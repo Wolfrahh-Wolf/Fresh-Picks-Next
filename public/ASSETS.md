@@ -15,7 +15,16 @@ Purpose notes are inferred from file names and known legacy usage; they are fact
 
 | File | Size (bytes) | Purpose |
 |---|---:|---|
-| `dark-theme.css` | 16,337 | Dark-theme stylesheet |
+| `bootstrap-icons.min.css` | 85,879 | Bootstrap Icons v1.11.3 stylesheet (vendored from the npm package; MIT license header included) |
+| `bootstrap.min.css` | 232,953 | Bootstrap 5 core stylesheet (vendored locally during M1 security hardening) |
+| `dark-theme.css` | 15,750 | Dark-theme stylesheet |
+
+## `css/fonts/`
+
+| File | Size (bytes) | Purpose |
+|---|---:|---|
+| `bootstrap-icons.woff2` | 130,396 | Bootstrap Icons icon font (woff2) — referenced by `bootstrap-icons.min.css` via relative `fonts/...` URLs |
+| `bootstrap-icons.woff` | 176,032 | Bootstrap Icons icon font (woff fallback) — same relative reference |
 
 ## `fonts/`
 
