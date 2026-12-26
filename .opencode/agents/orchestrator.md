@@ -106,14 +106,18 @@ You are the control-plane coordinator: triage, route work to specialists, track 
 
 **Spin-loop circuit breaker:** If two consecutive turns make no state change, stop immediately, record symptom/trigger in `.agents/tasks/spin-loop-<slug>.md`, mark `Blocked`, and escalate.
 
-## Report to User
+## Report
+
+Return a concise, evidence-backed report (omit empty lines):
 
 ```
-Status: Done | Blocked | Partial
-Changes: <what changed, key files>
-Verified: <checks and results>
-Open: <findings, follow-ups, next step — omit if none>
+Status: Done | Blocked | Failed
+Changes: <files changed, or "none">
+Evidence: <commands/checks + results, or key findings>
+Open: <blockers, risks, docs impact, or next action — omit if none>
 ```
+
+Report only what you ran or read. Never claim `Done` with unmet criteria or unverified checks.
 
 ## Safety
 
