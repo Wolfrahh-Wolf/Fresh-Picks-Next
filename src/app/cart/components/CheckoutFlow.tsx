@@ -367,6 +367,11 @@ export default function CheckoutFlow({
       {step === "slot" && (
         <div>
           <h4 style={{ color: "var(--text-primary)", marginBottom: "1.5rem" }}>Choose Delivery Slot</h4>
+          {/* Intro copy — verbatim (cart.html:627-630) */}
+          <p className="text-muted mb-4" style={{ fontSize: "0.85rem" }}>
+            Choose when you&apos;d like your order delivered.
+            Morning slots receive highest dispatch priority.
+          </p>
           <div className="row g-3">
             {slots.map((slot) => (
               <div key={slot.id} className="col-md-4">
@@ -385,8 +390,38 @@ export default function CheckoutFlow({
                   <div className="card-body text-center p-3">
                     <div style={{ fontSize: "2rem" }}>{slot.icon}</div>
                     <h6 className="mt-2 mb-1" style={{ color: "var(--text-primary)" }}>{slot.label}</h6>
-                    <small style={{ color: "var(--text-muted)" }}>{slot.time}</small>
+                    {/* Time line — Morning carries the legacy priority tag
+                        (cart.html:642-645) */}
+                    <small style={{ color: "var(--text-muted)" }}>
+                      {slot.time}
+                      {slot.id === "Morning" && (
+                        <>
+                          &nbsp;·&nbsp;
+                          <span className="text-success">Highest Priority</span>
+                        </>
+                      )}
+                    </small>
                   </div>
+                  {/* Selected-slot check (cart.html:647-648; the d-none toggle
+                      lives in selectSlot :1319/1322 → React conditional render).
+                      Deviation: legacy ends the horizontal flex row with the
+                      icon; the vertical centered card (B6 layout) gets it
+                      absolute top-right (.card is position:relative).
+                      aria-hidden: decorative — the state is already announced
+                      by the card's aria-pressed. */}
+                  {selectedSlot === slot.id && (
+                    <i
+                      className="bi bi-check-circle-fill slot-check"
+                      aria-hidden="true"
+                      style={{
+                        color: "var(--success)",
+                        fontSize: "1.1rem",
+                        position: "absolute",
+                        top: "0.5rem",
+                        right: "0.75rem",
+                      }}
+                    />
+                  )}
                 </div>
               </div>
             ))}
