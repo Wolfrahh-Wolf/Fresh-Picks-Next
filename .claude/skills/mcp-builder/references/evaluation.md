@@ -381,6 +381,8 @@ After creating your evaluation file, you can use the provided evaluation harness
 
 ## Setup
 
+The bundled harness (`scripts/evaluation.py`) drives the MCP server through the Anthropic SDK, so it needs an Anthropic API key.
+
 1. **Install Dependencies**
 
    ```bash
