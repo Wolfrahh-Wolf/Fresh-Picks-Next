@@ -362,7 +362,7 @@ export default function RegisterPage() {
                   type="text"
                   className="form-control"
                   id="full_name"
-                  placeholder="e.g., Yashwanth A"
+                  placeholder="e.g., Jane Doe"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
                 />
@@ -377,7 +377,7 @@ export default function RegisterPage() {
                   type="email"
                   className="form-control"
                   id="email"
-                  placeholder="e.g., yashwanth@gmail.com"
+                  placeholder="e.g., you@example.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                 />
@@ -395,7 +395,7 @@ export default function RegisterPage() {
                   type="tel"
                   className="form-control"
                   id="phone"
-                  placeholder="e.g., 6382717541"
+                  placeholder="e.g., 9876543210"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
                 />

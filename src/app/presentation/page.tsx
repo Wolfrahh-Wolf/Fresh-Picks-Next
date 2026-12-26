@@ -3,9 +3,12 @@ import styles from "./presentation.module.css";
 
 /**
  * S2 — Presentation page.
- * Exact approved content per DESIGN.md S2 (OQ-7 resolution):
+ * Approved content per DESIGN.md S2 (OQ-7 resolution), with the stack
+ * version corrected to Next.js 16.5.1 (package.json / TECH-STACK
+ * canonical — the DESIGN.md S2 quote is stale on this point; reported
+ * to the coordinator, not edited):
  * "Fresh Picks Next is a production-grade grocery e-commerce app.
- * Frontend: Next.js 15 (App Router) + React 19 + TypeScript, styled
+ * Frontend: Next.js 16.5.1 (App Router) + React 19 + TypeScript, styled
  * with Bootstrap 5.3 and the Fresh Picks design system. Backend:
  * Next.js route handlers, PostgreSQL via Drizzle ORM, Redis for
  * sessions, caching, rate limiting and realtime pub/sub. Payments:
@@ -43,7 +46,7 @@ export default function PresentationPage() {
       <div className="presentation-content mt-5">
         <p className="lead" style={{ lineHeight: 1.8 }}>
           Fresh Picks Next is a production-grade grocery e-commerce app.
-          Frontend: Next.js 15 (App Router) + React 19 + TypeScript,
+          Frontend: Next.js 16.5.1 (App Router) + React 19 + TypeScript,
           styled with Bootstrap 5.3 and the Fresh Picks design system.
           Backend: Next.js route handlers, PostgreSQL via Drizzle ORM,
           Redis for sessions, caching, rate limiting and realtime
