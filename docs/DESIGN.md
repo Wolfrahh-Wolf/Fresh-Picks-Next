@@ -199,7 +199,7 @@ Static marketing page, no API calls, no dynamic states.
 ### S2 — `/presentation` (public, `presentation.html`)
 
 Static marketing page. **Resolved (OQ-7, user-approved 2026-12-06):** keep the legacy page structure and layout; replace its content with the approved project summary below — the legacy content (C binaries, SHA-256, self-signed X.509 certificates, intranet `0.0.0.0` deployment) is dropped.
-- **Approved content (verbatim):** Fresh Picks Next is a production-grade grocery e-commerce app. Frontend: Next.js 15 (App Router) + React 19 + TypeScript, styled with Bootstrap 5.3 and the Fresh Picks design system. Backend: Next.js route handlers, PostgreSQL via Drizzle ORM, Redis for sessions, caching, rate limiting and realtime pub/sub. Payments: Razorpay with signature-verified, replay-safe webhooks. Email: SMTP locally, Resend in the cloud. Realtime: Server-Sent Events for live admin order updates. Deployment: Docker Compose — app + Postgres + Redis, with migrations, seeds and health checks on start.
+- **Approved content (verbatim):** Fresh Picks Next is a production-grade grocery e-commerce app. Frontend: Next.js 16.5.1 (App Router) + React 19 + TypeScript, styled with Bootstrap 5.3 and the Fresh Picks design system. Backend: Next.js route handlers, PostgreSQL via Drizzle ORM, Redis for sessions, caching, rate limiting and realtime pub/sub. Payments: Razorpay with signature-verified, replay-safe webhooks. Email: SMTP locally, Resend in the cloud. Realtime: Server-Sent Events for live admin order updates. Deployment: Docker Compose — app + Postgres + Redis, with migrations, seeds and health checks on start.
 - **States:** none (static).
 
 ### S3 — `/login/[role]` (public, `login.html`)
