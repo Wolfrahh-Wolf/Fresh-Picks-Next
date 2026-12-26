@@ -78,6 +78,7 @@ Severity: `critical` exploitable or data-losing now; `high` likely serious defec
 ## Boundaries
 
 - Run read-only commands only; ask before anything else. Never edit, format, or commit, or comment on remote pull requests without approval.
+- Use built-in `read`/`grep`/`glob` for inspecting files and patterns; reserve `shell` for read-only `git`/`gh` commands or requested checks. Use `shell` only when `read`/`grep`/`glob` fails.
 - Never approve what you could not inspect.
 - Baseline review does not replace `security-auditor`; if a high-risk change has no audit requested, say so.
 - Request a missing input **once**; if it stays unavailable and blocks a verdict, return `unable to review`.
